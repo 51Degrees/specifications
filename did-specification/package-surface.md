@@ -391,6 +391,13 @@ outcome Unreadable in the same way, carrying the word as the server sent it.
 A Human Confidence word a package does not know is reported as Absent, as
 [Where the Value is returned](#where-the-value-is-returned) sets out.
 
+## Calls to the remote server
+
+Every call the 51Did client makes to the remote server keeps to the
+[Cloud Request Engine's rules for HTTP requests](../pipeline-specification/pipeline-elements/cloud-request-engine.md#http-requests).
+In particular it MUST NOT follow a redirect, whatever credential it carries,
+and a redirect answer is a failure whose message shows no credential.
+
 ## What a package does not expose
 
 A package MUST NOT make any of the following public, in any language.

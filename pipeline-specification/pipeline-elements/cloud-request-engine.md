@@ -492,6 +492,14 @@ Second, there are several scenarios that SHOULD cause an error to be thrown:
 Similarly to the `errors` array, any entries in the `warnings` array in the
 response MUST be logged as warnings.
 
+Third, a request to the remote server MUST NOT follow a redirect, whatever
+credential it carries, being a Resource Key, a License Key or none. A
+redirect answer is a failure. Its error names the endpoint and the status
+code and shows no credential. This holds for every client a package makes
+for the remote server, the
+[51Did client](../../did-specification/package-surface.md) included, and a
+test MUST show that a redirect is not followed.
+
 ### Recovery Mode
 **Note:** currently supported by the .NET and Rust implementations.
 
