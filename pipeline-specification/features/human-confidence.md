@@ -33,10 +33,11 @@ alone. `Active` means the browser also ran the 51Degrees browser tests.
 The route decides whether HumanConfidence is sealed, never its source.
 Through the web browser, HumanConfidence is always a sealed result, whether
 it is `Active` or `Passive`, because the browser can't be trusted. Through a
-server, it is never sealed. The browser route is the 51Degrees client script
-and the browser's own calls to the remote server. The server route is the
-Cloud Request Engine's call, including one where a server passes the page's
-browser test answers on.
+server, it is never sealed. A call comes through a server where the call
+itself presents a License Key valid for Human Confidence. Every other call
+gets a sealed result, being the 51Degrees client script, the browser's own
+calls, and a server's call that presents a Resource Key alone. Only a call
+through a server redeems a sealed result.
 [When HumanConfidence arrives sealed](#when-humanconfidence-arrives-sealed)
 sets out what follows. On a request that carries no sealed result, the two Properties are
 the ones the Pipeline gives without this page, which where the Pipeline uses
@@ -75,16 +76,16 @@ page code a consumer writes.
 A request carries a sealed result where its Evidence holds
 `query.humanconfidence` with a value that is not empty or only white space.
 A value that is empty or only white space is no sealed result, and the
-package does not send it to the remote server. On every request that carries a sealed result
-request the language package's server-side Pipeline MUST redeem the sealed
+package does not send it to the remote server. On every request that
+carries a sealed result, the language package's server-side Pipeline MUST redeem the sealed
 result itself, as
 [Redeeming through the JSON call](#redeeming-through-the-json-call) sets
 out, and MUST give the two Properties as this table says.
 
-| **Case**                           | **HumanConfidenceSource** | **HumanConfidence**                   |
-|------------------------------------|---------------------------|---------------------------------------|
-| The sealed result was redeemed     | `Active`                  | The Value, `High`, `Medium`, or `Low` |
-| The sealed result was not redeemed | `Active`                  | `Medium`                              |
+| **Case**                           | **HumanConfidenceSource**                                                 | **HumanConfidence**                   |
+|------------------------------------|---------------------------------------------------------------------------|---------------------------------------|
+| The sealed result was redeemed     | The source the sealed result carries, and no value where it carries none | The Value, `High`, `Medium`, or `Low` |
+| The sealed result was not redeemed | No value, with the redemption's status as the reason                     | `Medium`                              |
 
 The Value is `Medium` whenever a sealed result was not redeemed, because
 Human Confidence can't be worked out from a sealed result that didn't
@@ -92,9 +93,12 @@ redeem. The remote server gives the same Value for a sealed result it does
 not redeem. A package MUST NOT give `High` or `Low` for a sealed result it
 has not redeemed.
 
-A package MUST give HumanConfidenceSource `Active` on every request that
-carries a sealed result, whether or not it was redeemed. The package sets
-`Active` itself.
+A package gives HumanConfidenceSource only as the remote server gives it,
+and never sets it itself. After a redemption it is the source the sealed
+result carries, and where the sealed result carries none it has no value.
+Where the sealed result was not redeemed it has no value, and a read of it
+gives the redemption's status as the reason, for example
+`No value: the status was replayed`.
 
 A package MUST redeem a sealed result once for a request. Every read of
 HumanConfidence for that request gives the same Value and makes no further
@@ -184,8 +188,8 @@ sets out.
 ### Where the sealed result is not redeemed
 
 On a request that carries a sealed result, a package MUST give
-HumanConfidence `Medium` and HumanConfidenceSource `Active` where any of
-these is true:
+HumanConfidence `Medium`, and HumanConfidenceSource no value with the reason
+why, where any of these is true:
 
 - The Pipeline has no Cloud Request Engine
 - The Cloud Request Engine has no License Key
@@ -215,8 +219,8 @@ describes, and [exception handling](exception-handling.md#process-function)
 applies to that error as it does on any other request. A failure met once
 processing has finished would otherwise reach the reader as an error from
 the read, as that processing describes. For these two Properties on a
-request that carries a sealed result, the read gives `Medium` and `Active`
-in its place.
+request that carries a sealed result, the read gives HumanConfidence
+`Medium` and HumanConfidenceSource no value with the reason, in its place.
 
 ## How the remote server redeems a sealed result
 
@@ -386,10 +390,11 @@ response.
 There MUST be a test for each of these:
 
 - A sealed result that redeems gives the Value in the response as
-  HumanConfidence, with HumanConfidenceSource `Active`
+  HumanConfidence, with HumanConfidenceSource as the response gives it
 - Each case in
   [Where the sealed result is not redeemed](#where-the-sealed-result-is-not-redeemed)
-  gives `Medium` and `Active`, and the read adds no error of its own
+  gives HumanConfidence `Medium` and HumanConfidenceSource no value with
+  the reason, and the read adds no error of its own
 - Two reads of HumanConfidence for one request make one request to the
   remote server
 - A request that carries a sealed result is neither stored in nor served
