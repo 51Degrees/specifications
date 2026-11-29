@@ -256,9 +256,22 @@ that says why, where any of these is true:
 
 Where the response holds `humanconfidencesource` as null, the message is the
 remote server's null reason for it, which names the redemption's status, for
-example `No value: the status was expired.` In every other case it is a
-message of the package's own that says which of these applied. A package
-never adds a status Property.
+example `No value: the status was expired.` In every other case it is the
+package's own message for the case, worded exactly as this table gives it in
+every language. Where more than one case is true, the message is for the
+first of them in the list above. A package never adds a status Property.
+
+| **Case**                                      | **Message**                                                                                                            |
+|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| No Cloud Request Engine                       | `No value: the sealed result was not redeemed, because the Pipeline has no Cloud Request Engine.`                      |
+| No License Key                                | `No value: the sealed result was not redeemed, because the Cloud Request Engine has no License Key.`                   |
+| No transaction kept for the page              | `No value: the sealed result was not redeemed, because no transaction was kept for the page.`                          |
+| No request made                               | `No value: the sealed result was not redeemed, because no request was made to the remote server.`                      |
+| The request failed or timed out               | `No value: the sealed result was not redeemed, because the request to the remote server failed.`                       |
+| HumanConfidence not covered                   | `No value: the sealed result was not redeemed, because the credential does not cover HumanConfidence.`                 |
+| No `humanconfidence` in the response          | `No value: the sealed result was not redeemed, because the response holds no HumanConfidence.`                         |
+| `humanconfidence` not High, Medium, or Low    | `No value: the sealed result was not redeemed, because the response's HumanConfidence is not High, Medium, or Low.`    |
+| `humanconfidencesource` not Passive or Active | `No value: the sealed result was not redeemed, because the response's HumanConfidenceSource is not Passive or Active.` |
 
 With no Cloud Request Engine in the Pipeline, the
 [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md) for the
@@ -280,8 +293,10 @@ request that carries a sealed result, the read gives HumanConfidence
 ## The Human Confidence class library
 
 The Human Confidence class library redeems a sealed result outside a
-Pipeline, as the 51Did client redeems a sealed creator context result. Each
-language's package offers it.
+Pipeline, as the 51Did client redeems a sealed creator context result. It
+sits beside the 51Did client, in the same package, and shares that client's
+Redemption outcome, transport, and error handling. In a language with no
+51Did client, it sits in the package of the Cloud Request Engine.
 
 It redeems a sealed result with one POST request to `hc/redeem` under the
 cloud endpoint it was given. Where it was given none, it uses the address in
@@ -310,8 +325,11 @@ The class library exposes three values from the answer.
 The class library reads the answer where the status code is 200 or 503, and
 reports a 503 as Unconfirmed whatever its body holds. Where the body of a
 200 is not a JSON object, or holds no `status`, it reports the Redemption
-outcome as Unreadable. Wherever the Redemption outcome is not Success,
-HumanConfidence is `Medium`. It makes one request for each sealed result and
+outcome as Unreadable. It does the same where `status` is `success` but
+`humanConfidence` is not `High`, `Medium`, or `Low`, or
+`humanConfidenceSource` is not `Passive` or `Active`, because a package MUST
+NOT read a value it does not know as a pass. Wherever the Redemption outcome
+is not Success, HumanConfidence is `Medium`. It makes one request for each sealed result and
 never repeats it, because a sealed result redeems once. For any other status
 code, and where the request does not complete, it raises an error and
 reports no outcome, as the 51Did client does.
