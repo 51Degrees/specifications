@@ -14,8 +14,10 @@ Confidence the unsealed result is the Value, being `High`, `Medium`, or
 
 A consumer reads two Properties of the `derived` Element Data, as set out in
 [Derived Property Element](../pipeline-elements/derived-property-element.md),
-and nothing more. A consumer never reads a Value from a sealed result and
-never redeems one, because the package does both.
+and nothing more. A consumer never reads a Value from a sealed result. Its
+server redeems one in one of the three ways that
+[How a server redeems a sealed result](#how-a-server-redeems-a-sealed-result)
+sets out.
 
 | **Property**            | **Values**                 |
 |-------------------------|----------------------------|
@@ -26,15 +28,27 @@ HumanConfidence can also be `Unknown`, which the built-in script in
 [Derived Property Element](../pipeline-elements/derived-property-element.md)
 returns. A sealed result always redeems to `High`, `Medium`, or `Low`.
 
-HumanConfidenceSource says how HumanConfidence was worked out for the
-request. `Passive` means HumanConfidence was worked out from the request
-alone. `Active` means the browser also ran the 51Degrees browser tests.
+HumanConfidenceSource says how HumanConfidence was worked out, and the
+Evidence decides it. The visitor's JA4, H2 and IP address give a `Passive`
+Value. The answers to the 51Degrees browser tests, with those three, give an
+`Active` Value. A sealed result, once redeemed, gives the Value and the
+source it carries. With none of these there is no Value.
+
+A server's call reaches the remote server over the server's own connection,
+so what the remote server sees of that connection is the server's and never
+the visitor's. On a call through a server only what the server supplies
+counts, being the visitor's `ja4`, `h2`, and `client-ip`, as the remote
+server receives them. Through a server, a `Passive` Value needs all three,
+and where any of them is missing HumanConfidence has no value. A server
+that passes on the browser test answers supplies all three as well.
 
 The route decides whether HumanConfidence is sealed, never its source.
 Through the web browser, HumanConfidence is always a sealed result, whether
 it is `Active` or `Passive`, because the browser can't be trusted. Through a
 server, it is never sealed. A call comes through a server where the call
-itself presents a License Key valid for Human Confidence. Every other call
+itself presents a License Key valid for Human Confidence and requests
+HumanConfidence. A License Key that is valid, on a call that does not
+request HumanConfidence, is not enough. Every other call
 gets a sealed result, being the 51Degrees client script, the browser's own
 calls, and a server's call that presents a Resource Key alone. Only a call
 through a server redeems a sealed result.
@@ -73,6 +87,26 @@ Evidence `query.humanconfidence`. Page code never reads HumanConfidenceSource
 to decide whether to send it. A package's documentation gives the lines of
 page code a consumer writes.
 
+### How a server redeems a sealed result
+
+The page code hands the sealed result to its server, as it does a 51Did,
+and nothing does this for it. The server then redeems the sealed result in
+one of three ways.
+
+1. Through its Pipeline, with the sealed result as the Evidence
+   `query.humanconfidence`, as the rest of this section and
+   [Redeeming through the JSON call](#redeeming-through-the-json-call) set
+   out. This is the normal course. The consumer reads the two Properties
+   and never a status.
+2. Through the
+   [Human Confidence class library](#the-human-confidence-class-library) in
+   its language, as a 51Did is redeemed through the 51Did client.
+3. With its own request to `hc/redeem`, as
+   [The redeem endpoints](#the-redeem-endpoints) sets out.
+
+The class library and the request to `hc/redeem` are outside a Pipeline,
+and give the redemption's status, as a 51Did redemption does.
+
 A request carries a sealed result where its Evidence holds
 `query.humanconfidence` with a value that is not empty or only white space.
 A value that is empty or only white space is no sealed result, and the
@@ -82,10 +116,10 @@ result itself, as
 [Redeeming through the JSON call](#redeeming-through-the-json-call) sets
 out, and MUST give the two Properties as this table says.
 
-| **Case**                           | **HumanConfidenceSource**                                                 | **HumanConfidence**                   |
-|------------------------------------|---------------------------------------------------------------------------|---------------------------------------|
-| The sealed result was redeemed     | `Passive` or `Active`, as the sealed result carries it                   | The Value, `High`, `Medium`, or `Low` |
-| The sealed result was not redeemed | Empty                                                                    | `Medium`                              |
+| **Case**                           | **HumanConfidenceSource**                              | **HumanConfidence**                   |
+|------------------------------------|--------------------------------------------------------|---------------------------------------|
+| The sealed result was redeemed     | `Passive` or `Active`, as the sealed result carries it | The Value, `High`, `Medium`, or `Low` |
+| The sealed result was not redeemed | No value, with a message that says why                 | `Medium`                              |
 
 The Value is `Medium` whenever a sealed result was not redeemed, because
 Human Confidence can't be worked out from a sealed result that didn't
@@ -96,12 +130,12 @@ has not redeemed.
 After a redemption HumanConfidenceSource is `Passive` or `Active`, as the
 sealed result carries it, and a package never chooses either word itself.
 Where the sealed result was not redeemed, HumanConfidence is `Medium` and
-HumanConfidenceSource is empty, which shows that something went wrong. Empty
-means HumanConfidenceSource has no value. Where the language's form for no
-value carries a message, the message is `The sealed result was not
-redeemed.` in every case, and a package MUST NOT pass on a reason or a
-status from the response. HumanConfidenceSource is empty only where
-HumanConfidence is `Medium`. Nothing else is returned.
+HumanConfidenceSource has no value, which shows that something went wrong.
+Its message says why, as
+[Where the sealed result is not redeemed](#where-the-sealed-result-is-not-redeemed)
+sets out. HumanConfidenceSource has no value only where HumanConfidence is
+`Medium`. Through a Pipeline there is no status Property, and nothing else
+is returned.
 
 A package MUST redeem a sealed result once for a request. Every read of
 HumanConfidence for that request gives the same Value and makes no further
@@ -110,8 +144,8 @@ request to the remote server.
 On a request that carries no sealed result, nothing on this page changes
 what the Pipeline does.
 
-Redemption belongs to the package. An example MUST NOT redeem a sealed
-result itself, and only shows the two Properties being read.
+Through a Pipeline, redemption belongs to the package, so an example that
+uses a Pipeline only shows the two Properties being read.
 
 ## The transaction
 
@@ -139,7 +173,14 @@ this value. The transaction was once called a challenge, and 51Did keeps
 
 A package MUST NOT use one transaction for two pages, and MUST NOT take the
 transaction it redeems with from the request. The package issues and checks
-the transaction itself, so a consumer has no need of it.
+the transaction itself. The consumer's page code carries the transaction
+and the page id, as the package's documentation shows, but the consumer
+never makes or reads either.
+
+The package keeps the transaction on the server that served the page, so
+the request that carries the sealed result has to reach that server. Where
+it reaches another server, that server holds no transaction for the page,
+and the sealed result is not redeemed.
 
 ## Redeeming through the JSON call
 
@@ -147,9 +188,8 @@ The JSON call is the request that the
 [Cloud Request Engine](../pipeline-elements/cloud-request-engine.md) makes to
 the `json` endpoint for each Flow Data, as its
 [processing](../pipeline-elements/cloud-request-engine.md#processing)
-describes. The package redeems through that call. It MUST NOT make another
-request to redeem, and it uses no other endpoint. The call holds this
-Evidence.
+describes. Through a Pipeline, the package redeems in that call and makes
+no other request to redeem. The call holds this Evidence.
 
 | **Evidence**            | **Value**                                |
 |-------------------------|------------------------------------------|
@@ -186,16 +226,17 @@ The response gives the Value as `humanconfidence` in its `derived` member,
 being `High`, `Medium`, or `Low`, which the package exposes as
 HumanConfidence, and `humanconfidencesource` beside it, which the package
 exposes as HumanConfidenceSource, being `Passive` or `Active` where the
-sealed result redeemed and empty where it did not. That member answers for
-the sealed result alone, as
+sealed result redeemed. Where it did not, `humanconfidencesource` is null,
+with a null reason that names the redemption's status. That member answers
+for the sealed result alone, as
 [How the remote server redeems a sealed result](#how-the-remote-server-redeems-a-sealed-result)
 sets out.
 
 ### Where the sealed result is not redeemed
 
 On a request that carries a sealed result, a package MUST give
-HumanConfidence `Medium` and HumanConfidenceSource empty, where any of these
-is true:
+HumanConfidence `Medium` and HumanConfidenceSource no value with a message
+that says why, where any of these is true:
 
 - The Pipeline has no Cloud Request Engine
 - The Cloud Request Engine has no License Key
@@ -213,6 +254,12 @@ is true:
 - The `humanconfidencesource` in the response is anything other than
   `Passive` or `Active`
 
+Where the response holds `humanconfidencesource` as null, the message is the
+remote server's null reason for it, which names the redemption's status, for
+example `No value: the status was expired.` In every other case it is a
+message of the package's own that says which of these applied. A package
+never adds a status Property.
+
 With no Cloud Request Engine in the Pipeline, the
 [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md) for the
 derived Properties still builds. For a request without a sealed result, both
@@ -228,7 +275,51 @@ applies to that error as it does on any other request. A failure met once
 processing has finished would otherwise reach the reader as an error from
 the read, as that processing describes. For these two Properties on a
 request that carries a sealed result, the read gives HumanConfidence
-`Medium` and HumanConfidenceSource empty, in its place.
+`Medium` and HumanConfidenceSource no value with that message, in its place.
+
+## The Human Confidence class library
+
+The Human Confidence class library redeems a sealed result outside a
+Pipeline, as the 51Did client redeems a sealed creator context result. Each
+language's package offers it.
+
+It redeems a sealed result with one POST request to `hc/redeem` under the
+cloud endpoint it was given. Where it was given none, it uses the address in
+`_51DEGREES_CLOUD_ENDPOINT`, as
+[Environment variables](environment-variables.md#settings) sets out, and
+where that is not set, `https://cloud.51degrees.com/api/v4/`. Every input
+goes in the form body, and none in the URL.
+
+| **Input**      | **Value**                                                                 |
+|----------------|---------------------------------------------------------------------------|
+| `sealedResult` | The sealed result, exactly as the caller received it.                     |
+| `transaction`  | The transaction the page was given, or empty where it was given none.     |
+| `license`      | The License Key the class library was given.                              |
+
+The caller issues the transaction and gives it to the class library, which
+sends it exactly as it was given and never makes one of its own.
+
+The class library exposes three values from the answer.
+
+| **Value**              | **From the answer**                                                                                                                        |
+|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| HumanConfidence        | `humanConfidence`, being `High`, `Medium`, or `Low`                                                                                        |
+| HumanConfidenceSource  | `humanConfidenceSource`, being `Passive` or `Active`, where the Redemption outcome is Success, and no value otherwise                      |
+| The Redemption outcome | `status`, with the values that [The Redemption outcome](../../did-specification/package-surface.md#the-redemption-outcome) gives for 51Did |
+
+The class library reads the answer where the status code is 200 or 503, and
+reports a 503 as Unconfirmed whatever its body holds. Where the body of a
+200 is not a JSON object, or holds no `status`, it reports the Redemption
+outcome as Unreadable. Wherever the Redemption outcome is not Success,
+HumanConfidence is `Medium`. It makes one request for each sealed result and
+never repeats it, because a sealed result redeems once. For any other status
+code, and where the request does not complete, it raises an error and
+reports no outcome, as the 51Did client does.
+
+Its calls keep to the
+[Cloud Request Engine's rules for HTTP requests](../pipeline-elements/cloud-request-engine.md#http-requests),
+so it never follows a redirect. It never writes the sealed result, the
+License Key, or the transaction to a log entry or an error message.
 
 ## How the remote server redeems a sealed result
 
@@ -247,12 +338,13 @@ creator context results under the same rules.
 
 ### The redeem endpoints
 
-The remote server has two redeem endpoints. `id/redeem` redeems a sealed
-51Did creator context result, as
+The remote server has two redeem endpoints, and both answer in the same
+shape. `id/redeem` redeems a sealed 51Did creator context result, as
 [Package surface](../../did-specification/package-surface.md#a-sealed-creator-context-result)
 sets out for a package. `hc/redeem` redeems a sealed Human Confidence result
-for a server that does not use a package. A package redeems through the
-JSON call instead, and makes no request to `hc/redeem`.
+for a server that calls it itself or through the
+[Human Confidence class library](#the-human-confidence-class-library). A
+Pipeline redeems through the JSON call instead.
 
 Both endpoints take the sealed result as `sealedResult` and the License Key
 of the account it was made for, plus `transaction` if the sealed result was
@@ -262,22 +354,15 @@ the old names `result` and `challenge` (see
 `hc/redeem` accepts neither, and ignores `value` too, so a call that sends
 only `value` has no sealed result and is not redeemed.
 
-`hc/redeem` answers with a JSON object that holds `humanConfidence` and
-`humanConfidenceSource` and nothing else, the same two Properties the JSON
-call gives. Where the sealed result redeemed, `humanConfidence` is `High`,
-`Medium`, or `Low`, and `humanConfidenceSource` is `Passive` or `Active`, as
-the sealed result carries it. Where it did not, `humanConfidence` is
-`Medium` and `humanConfidenceSource` is empty.
+Both answer with a JSON object that holds these members.
 
-`id/redeem` answers with a JSON object that holds these members.
+| **Member**                           | **`id/redeem`**                                                     | **`hc/redeem`**                                                            |
+|--------------------------------------|---------------------------------------------------------------------|----------------------------------------------------------------------------|
+| The unsealed result                  | `signature`, `context`, `factors` where sent, and `humanConfidence` | `humanConfidence`, and `humanConfidenceSource` where `status` is `success` |
+| `status`                             | What happened                                                       | What happened                                                              |
+| `verifiedAt`, `secondsSinceVerified` | Where `status` is `success` or `expired`                            | The same                                                                   |
 
-| **Member**                           | **`id/redeem`**                                                     |
-|--------------------------------------|---------------------------------------------------------------------|
-| The unsealed result                  | `signature`, `context`, `factors` where sent, and `humanConfidence` |
-| `status`                             | What happened                                                       |
-| `verifiedAt`, `secondsSinceVerified` | Where `status` is `success` or `expired`                            |
-
-`status` holds one of these words.
+`status` holds one of these words, which are the same at both endpoints.
 
 | **`status`**  | **Meaning**                                                               |
 |---------------|---------------------------------------------------------------------------|
@@ -293,6 +378,11 @@ every other answer.
 `verifiedAt` is when the check was made, in UTC to the second, and
 `secondsSinceVerified` is the number of seconds since then.
 
+At `hc/redeem`, `humanConfidence` is always `High`, `Medium`, or `Low`, and
+it is `Medium` whenever `status` is not `success`. Where `status` is
+`success`, `humanConfidenceSource` is `Passive` or `Active`, as the sealed
+result carries it.
+
 At `id/redeem`, the unsealed result is present only where `status` is
 `success`. On any other status, `context` holds the same word as `status`,
 as it did before `status` was added. On `success`, `humanConfidence` is the
@@ -302,13 +392,20 @@ sets out.
 
 ### The JSON call
 
-On a call that holds `humanconfidence`, the `humanconfidence` in the
-`derived` member of the response answers for that sealed result alone. It is
-the Value where the sealed result redeemed, and `Medium` where it did not.
-The `humanconfidencesource` beside it is `Passive` or `Active`, as the sealed
-result carries it, where it redeemed, and empty where it did not. The remote
-server never answers such a call with a Value worked out from the call's other
-Evidence.
+Only a call through a server, as
+[What a consumer reads](#what-a-consumer-reads) defines it, has its sealed
+result redeemed. A call through the browser that carries a sealed result
+gets a new sealed result in its place.
+
+On a call through a server that holds `humanconfidence`, the
+`humanconfidence` in the `derived` member of the response answers for that
+sealed result alone. It is the Value where the sealed result redeemed, and
+`Medium` where it did not. The `humanconfidencesource` beside it is
+`Passive` or `Active`, as the sealed result carries it, where it redeemed.
+Where it did not, `humanconfidencesource` is null, with a null reason that
+names the redemption's status, for example `No value: the status was
+expired.` The remote server never answers such a call with a Value worked
+out from the call's other Evidence.
 
 An unsealed result is a value created for one request, so the rule for a
 request that carries a sealed result is in
@@ -352,7 +449,7 @@ not name HumanConfidence completes exactly as before. A request where the
 remote server hands out no browser tests, such as one from a server that
 does not pass the page's script on, gets a `Passive` Value with no delay,
 sealed where it comes through the browser and in the clear where it comes
-through a server.
+through a server that supplies the visitor's JA4, H2 and IP address.
 
 A package's documentation MUST say that naming HumanConfidence delays the
 client script's complete handlers in this way, and that a page can read
@@ -406,8 +503,13 @@ There MUST be a test for each of these:
   response gives it
 - Each case in
   [Where the sealed result is not redeemed](#where-the-sealed-result-is-not-redeemed)
-  gives HumanConfidence `Medium` and HumanConfidenceSource empty, and the
-  read adds no error of its own
+  gives HumanConfidence `Medium` and HumanConfidenceSource no value with the
+  message for that case, and the read adds no error of its own
+- Where the response holds `humanconfidencesource` as null, its null reason
+  reaches HumanConfidenceSource unchanged, and no status Property is added
+- The class library makes one request to `hc/redeem` for a sealed result,
+  reports each Redemption outcome, reports a 503 as Unconfirmed, and treats
+  a redirect as a failure
 - Two reads of HumanConfidence for one request make one request to the
   remote server
 - A request that carries a sealed result is neither stored in nor served
