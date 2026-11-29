@@ -180,7 +180,8 @@ The call is the Engine's one request for the Flow Data, so the Engine's
 
 The response gives the Value as `humanconfidence` in its `derived` member,
 being `High`, `Medium`, or `Low`, which the package exposes as
-HumanConfidence. The package reads no other Property. That member answers
+HumanConfidence, and `humanconfidencesource` beside it, which the package
+exposes as HumanConfidenceSource as the response gives it. That member answers
 for the sealed result alone, as
 [How the remote server redeems a sealed result](#how-the-remote-server-redeems-a-sealed-result)
 sets out.
@@ -294,7 +295,9 @@ sets out.
 On a call that holds `humanconfidence`, the `humanconfidence` in the
 `derived` member of the response answers for that sealed result alone. It is
 the Value where the sealed result redeemed, and `Medium` for every other
-status. The `humanconfidencesource` beside it is `Active`. The remote server
+status. The `humanconfidencesource` beside it is the source the sealed
+result carries where it redeemed, and has no value where it carries none or
+where the sealed result did not redeem. The remote server
 never answers such a call with a Value worked out from the call's other
 Evidence.
 
