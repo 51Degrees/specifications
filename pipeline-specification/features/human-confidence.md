@@ -28,10 +28,17 @@ returns. A sealed result always redeems to `High`, `Medium`, or `Low`.
 
 HumanConfidenceSource says how HumanConfidence was worked out for the
 request. `Passive` means HumanConfidence was worked out from the request
-alone. `Active` means the browser also ran the 51Degrees browser tests, and
-HumanConfidence then reaches the publisher's server sealed, as
+alone. `Active` means the browser also ran the 51Degrees browser tests.
+
+The route decides whether HumanConfidence is sealed, never its source.
+Through the web browser, HumanConfidence is always a sealed result, whether
+it is `Active` or `Passive`, because the browser can't be trusted. Through a
+server, it is never sealed. The browser route is the 51Degrees client script
+and the browser's own calls to the remote server. The server route is the
+Cloud Request Engine's call, including one where a server passes the page's
+browser test answers on.
 [When HumanConfidence arrives sealed](#when-humanconfidence-arrives-sealed)
-sets out. On a request that carries no sealed result, the two Properties are
+sets out what follows. On a request that carries no sealed result, the two Properties are
 the ones the Pipeline gives without this page, which where the Pipeline uses
 the cloud are the ones in the `derived` member of the remote server's
 response.
@@ -56,16 +63,19 @@ message as it shows any other Property with no value.
 
 ## When HumanConfidence arrives sealed
 
-Where the page uses the 51Degrees client script with the remote server and
-HumanConfidenceSource is `Active`, HumanConfidence reaches the publisher's
-server as a sealed result. A `Passive` HumanConfidence is never sealed. The
-page sends the sealed result to the publisher's server as the parameter
-`humanconfidence`, which the
+Where the page uses the 51Degrees client script with the remote server,
+HumanConfidence reaches the page as a sealed result, `Active` or `Passive`.
+The consumer's own page code always sends it to the publisher's server as
+the parameter `humanconfidence`, which the
 [web integration](web-integration.md#populating-evidence) adds as the
-Evidence `query.humanconfidence`.
+Evidence `query.humanconfidence`. Page code never reads HumanConfidenceSource
+to decide whether to send it. A package's documentation gives the lines of
+page code a consumer writes.
 
 A request carries a sealed result where its Evidence holds
-`query.humanconfidence` with a value that is not empty. On every such
+`query.humanconfidence` with a value that is not empty or only white space.
+A value that is empty or only white space is no sealed result, and the
+package does not send it to the remote server. On every request that carries a sealed result
 request the language package's server-side Pipeline MUST redeem the sealed
 result itself, as
 [Redeeming through the JSON call](#redeeming-through-the-json-call) sets
@@ -84,9 +94,7 @@ has not redeemed.
 
 A package MUST give HumanConfidenceSource `Active` on every request that
 carries a sealed result, whether or not it was redeemed. The package sets
-`Active` itself, because the remote server seals only an `Active` Value, so
-it does not ask the remote server for HumanConfidenceSource in order to
-redeem.
+`Active` itself.
 
 A package MUST redeem a sealed result once for a request. Every read of
 HumanConfidence for that request gives the same Value and makes no further
@@ -113,9 +121,10 @@ this value. The transaction was once called a challenge, and 51Did keeps
 
 1. The package MUST give each page it serves a new transaction, and MUST
    keep the transaction on the server, under a page id it puts in the page.
-2. The page sends the transaction to the remote server when it asks for
-   Human Confidence, and the remote server binds the sealed result to that
-   transaction.
+2. The consumer's page code sends the transaction to the remote server
+   when it asks for Human Confidence, and the remote server binds the
+   sealed result to that transaction. The page code also sends the page id
+   back with the sealed result.
 3. The package MUST send the transaction it kept when it redeems the sealed
    result, so the sealed result redeems only for the page it was made for.
    It looks the transaction up by the `query.humanconfidencepage` the page
@@ -307,7 +316,8 @@ script runs it like any other JavaScript Property, and sends the answers
 with its next request. So on a page:
 
 - The first response holds every Property the request named.
-  HumanConfidenceSource is `Passive`, and HumanConfidence is the Value.
+  HumanConfidenceSource is `Passive`, and HumanConfidence is a sealed
+  result.
 - The client script reports complete only after the response to the
   request that carries the browser test answers. Its complete handlers run
   later than they would for a request that did not name HumanConfidence,
@@ -316,15 +326,17 @@ with its next request. So on a page:
   failure, or when their time runs out, so a page is never left waiting
   for them.
 - The response that carries the answers gives HumanConfidenceSource
-  `Active` and the sealed result where the browser ran the tests, and
-  `Passive` and the Value where it could not.
+  `Active` where the browser ran the tests, and `Passive` where it could
+  not, with HumanConfidence a sealed result either way.
 
 The remote server holds back only the 51Did, as
 [The Human Confidence Value](../../did-specification/package-surface.md#when-a-51did-carries-the-value)
 describes. Every other Property is in every response. A request that does
 not name HumanConfidence completes exactly as before. A request where the
 remote server hands out no browser tests, such as one from a server that
-does not pass the page's script on, gets a `Passive` Value with no delay.
+does not pass the page's script on, gets a `Passive` Value with no delay,
+sealed where it comes through the browser and in the clear where it comes
+through a server.
 
 A package's documentation MUST say that naming HumanConfidence delays the
 client script's complete handlers in this way, and that a page can read
@@ -342,7 +354,8 @@ Content Security Policy, it must allow these for the browser tests to run:
 | `worker-src`  | `blob:`                                        |
 
 A page whose policy blocks any of these runs no browser tests. It still
-gets every Property, with HumanConfidenceSource `Passive`, and a 51Did
+gets every Property, with HumanConfidenceSource `Passive` and HumanConfidence
+a sealed result, and a 51Did
 made for it carries Absent. A package's documentation MUST list these
 where it documents HumanConfidence for a page.
 
