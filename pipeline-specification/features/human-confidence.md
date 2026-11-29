@@ -166,8 +166,11 @@ The call carries the
 the package's own configuration, and a package MUST NOT take the License Key
 from Evidence. On a request that carries a sealed result, its
 [Requested Properties](../pipeline-elements/cloud-request-engine.md#requested-properties)
-MUST name `derived.HumanConfidence`, which the package adds where the
-configured list does not hold it. A name the package adds MUST be left out
+MUST name `derived.HumanConfidence`, `derived.HumanConfidenceSource` and
+`humanconfidenceredeemed.Status`, which the package adds where the
+configured list does not hold them. The names are qualified, because the
+remote server returns no `derived` Property for an unqualified
+`humanconfidence`. A name the package adds MUST be left out
 of the comparison and the report that
 [Properties the remote server did not return](../pipeline-elements/cloud-request-engine.md#properties-the-remote-server-did-not-return)
 describes, so the report is made for the configured list alone and stays
@@ -181,7 +184,10 @@ The call is the Engine's one request for the Flow Data, so the Engine's
 The response gives the Value as `humanconfidence` in its `derived` member,
 being `High`, `Medium`, or `Low`, which the package exposes as
 HumanConfidence, and `humanconfidencesource` beside it, which the package
-exposes as HumanConfidenceSource as the response gives it. That member answers
+exposes as HumanConfidenceSource as the response gives it, with the remote
+server's reason where it has no value. The redemption's status is
+`humanconfidenceredeemed.Status`, being `success`, `expired`, `replayed`,
+`unreadable` or `unconfirmed`. That member answers
 for the sealed result alone, as
 [How the remote server redeems a sealed result](#how-the-remote-server-redeems-a-sealed-result)
 sets out.
