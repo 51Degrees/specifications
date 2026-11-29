@@ -238,7 +238,8 @@ On a request that carries a sealed result, a package MUST give
 HumanConfidence `Medium` and HumanConfidenceSource no value with a message
 that says why, where any of these is true:
 
-- The Pipeline has no Cloud Request Engine
+- Nothing in the Pipeline redeems the sealed result, as where it has no
+  Cloud Request Engine
 - The Cloud Request Engine has no License Key
 - The package holds no transaction it kept for the page the request came
   from, as when the transaction was used before
@@ -273,17 +274,17 @@ exactly as this table gives it. Where more than one case is true, the
 message is for the first of them in the list above. A package never adds a
 status Property.
 
-| **Case**                                      | **Message**                                                                                                                              |
-|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| No Cloud Request Engine                       | `No value: the Pipeline has no Cloud Request Engine to redeem the sealed result. Add one with a License Key valid for Human Confidence.` |
-| No License Key                                | `No value: the Cloud Request Engine has no License Key. Give it a License Key valid for Human Confidence.`                               |
-| No transaction kept for the page              | `No value: no transaction is kept for this page. Send the sealed result once, with its page id, to the server that served the page.`     |
-| No request made                               | `No value: the Cloud Request Engine made no request, because it is in a recovery period. Try again later.`                               |
-| The request failed or timed out               | `No value: the request to the remote server failed or timed out. Check the connection to the remote server and try again.`               |
-| HumanConfidence not covered                   | `No value: the License Key does not cover HumanConfidence. Use a License Key valid for Human Confidence.`                                |
-| No `humanconfidence` in the response          | `No value: the remote server returned no HumanConfidence. Check that the cloud endpoint supports Human Confidence.`                      |
-| `humanconfidence` not High, Medium, or Low    | `No value: the remote server returned a HumanConfidence this package does not know. Update the package.`                                 |
-| `humanconfidencesource` not Passive or Active | `No value: the remote server returned a HumanConfidenceSource this package does not know. Update the package.`                           |
+| **Case**                                      | **Message**                                                                                                                                                                  |
+|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Nothing in the Pipeline redeems               | `No value: nothing in the Pipeline redeems the sealed result. Add a Cloud Request Engine with a License Key valid for Human Confidence, as the package documentation shows.` |
+| No License Key                                | `No value: the Cloud Request Engine has no License Key. Give it a License Key valid for Human Confidence.`                                                                   |
+| No transaction kept for the page              | `No value: no transaction is kept for this page. Send the sealed result once, with its page id, to the server that served the page.`                                         |
+| No request made                               | `No value: the Cloud Request Engine made no request, because it is in a recovery period. Try again later.`                                                                   |
+| The request failed or timed out               | `No value: the request to the remote server failed or timed out. Check the connection to the remote server and try again.`                                                   |
+| HumanConfidence not covered                   | `No value: the License Key does not cover HumanConfidence. Use a License Key valid for Human Confidence.`                                                                    |
+| No `humanconfidence` in the response          | `No value: the remote server returned no HumanConfidence. Check that the cloud endpoint supports Human Confidence.`                                                          |
+| `humanconfidence` not High, Medium, or Low    | `No value: the remote server returned a HumanConfidence this package does not know. Update the package.`                                                                     |
+| `humanconfidencesource` not Passive or Active | `No value: the remote server returned a HumanConfidenceSource this package does not know. Update the package.`                                                               |
 
 With no Cloud Request Engine in the Pipeline, the
 [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md) for the
