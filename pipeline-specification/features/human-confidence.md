@@ -254,24 +254,36 @@ that says why, where any of these is true:
 - The `humanconfidencesource` in the response is anything other than
   `Passive` or `Active`
 
-Where the response holds `humanconfidencesource` as null, the message is the
-remote server's null reason for it, which names the redemption's status, for
-example `No value: the status was expired.` In every other case it is the
-package's own message for the case, worded exactly as this table gives it in
-every language. Where more than one case is true, the message is for the
-first of them in the list above. A package never adds a status Property.
+Every message says what happened and then what to do about it, in that
+order, and is worded the same in every language and in the remote server.
 
-| **Case**                                      | **Message**                                                                                                            |
-|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| No Cloud Request Engine                       | `No value: the sealed result was not redeemed, because the Pipeline has no Cloud Request Engine.`                      |
-| No License Key                                | `No value: the sealed result was not redeemed, because the Cloud Request Engine has no License Key.`                   |
-| No transaction kept for the page              | `No value: the sealed result was not redeemed, because no transaction was kept for the page.`                          |
-| No request made                               | `No value: the sealed result was not redeemed, because no request was made to the remote server.`                      |
-| The request failed or timed out               | `No value: the sealed result was not redeemed, because the request to the remote server failed.`                       |
-| HumanConfidence not covered                   | `No value: the sealed result was not redeemed, because the credential does not cover HumanConfidence.`                 |
-| No `humanconfidence` in the response          | `No value: the sealed result was not redeemed, because the response holds no HumanConfidence.`                         |
-| `humanconfidence` not High, Medium, or Low    | `No value: the sealed result was not redeemed, because the response's HumanConfidence is not High, Medium, or Low.`    |
-| `humanconfidencesource` not Passive or Active | `No value: the sealed result was not redeemed, because the response's HumanConfidenceSource is not Passive or Active.` |
+Where the response holds `humanconfidencesource` as null, the message is the
+remote server's null reason for it, passed on unchanged. The remote server
+words it for the redemption's status, as this table gives it.
+
+| **Status**    | **The remote server's null reason**                                                                          |
+|---------------|--------------------------------------------------------------------------------------------------------------|
+| `expired`     | `No value: the sealed result expired. Redeem it within 10 seconds of it being made.`                         |
+| `replayed`    | `No value: the sealed result was replayed. Each one redeems once, so get a new one from the page.`           |
+| `unreadable`  | `No value: the sealed result was unreadable. Send it exactly as the page received it, with its transaction.` |
+| `unconfirmed` | `No value: the redemption was unconfirmed. Try again.`                                                       |
+
+In every other case the message is the package's own for the case, worded
+exactly as this table gives it. Where more than one case is true, the
+message is for the first of them in the list above. A package never adds a
+status Property.
+
+| **Case**                                      | **Message**                                                                                                                              |
+|-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| No Cloud Request Engine                       | `No value: the Pipeline has no Cloud Request Engine to redeem the sealed result. Add one with a License Key valid for Human Confidence.` |
+| No License Key                                | `No value: the Cloud Request Engine has no License Key. Give it a License Key valid for Human Confidence.`                               |
+| No transaction kept for the page              | `No value: no transaction is kept for this page. Send the sealed result once, with its page id, to the server that served the page.`     |
+| No request made                               | `No value: the Cloud Request Engine made no request, because it is in a recovery period. Try again later.`                               |
+| The request failed or timed out               | `No value: the request to the remote server failed or timed out. Check the connection to the remote server and try again.`               |
+| HumanConfidence not covered                   | `No value: the License Key does not cover HumanConfidence. Use a License Key valid for Human Confidence.`                                |
+| No `humanconfidence` in the response          | `No value: the remote server returned no HumanConfidence. Check that the cloud endpoint supports Human Confidence.`                      |
+| `humanconfidence` not High, Medium, or Low    | `No value: the remote server returned a HumanConfidence this package does not know. Update the package.`                                 |
+| `humanconfidencesource` not Passive or Active | `No value: the remote server returned a HumanConfidenceSource this package does not know. Update the package.`                           |
 
 With no Cloud Request Engine in the Pipeline, the
 [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md) for the
@@ -295,8 +307,7 @@ request that carries a sealed result, the read gives HumanConfidence
 The Human Confidence class library redeems a sealed result outside a
 Pipeline, as the 51Did client redeems a sealed creator context result. It
 sits beside the 51Did client, in the same package, and shares that client's
-Redemption outcome, transport, and error handling. In a language with no
-51Did client, it sits in the package of the Cloud Request Engine.
+Redemption outcome, transport, and error handling.
 
 It redeems a sealed result with one POST request to `hc/redeem` under the
 cloud endpoint it was given. Where it was given none, it uses the address in
@@ -421,8 +432,9 @@ sealed result alone. It is the Value where the sealed result redeemed, and
 `Medium` where it did not. The `humanconfidencesource` beside it is
 `Passive` or `Active`, as the sealed result carries it, where it redeemed.
 Where it did not, `humanconfidencesource` is null, with a null reason that
-names the redemption's status, for example `No value: the status was
-expired.` The remote server never answers such a call with a Value worked
+names the redemption's status and says what to do, as
+[Where the sealed result is not redeemed](#where-the-sealed-result-is-not-redeemed)
+gives it. The remote server never answers such a call with a Value worked
 out from the call's other Evidence.
 
 An unsealed result is a value created for one request, so the rule for a

@@ -324,7 +324,8 @@ A package MUST expose the Value from each call that verifies or redeems a
 Absent. Where the answer holds `humanConfidenceNullReason`, the package
 gives no Value and that message. Where the answer holds neither member, as
 from a remote server that predates the Value, the package gives no Value and
-a message that says the remote server did not return one. A word the package
+the message `No value: the remote server returned no Human Confidence
+Value. Check that the cloud endpoint supports Human Confidence.` A word the package
 does not know is reported as Absent, carrying the word as the server sent
 it, so it never reads as High.
 
@@ -401,6 +402,13 @@ Every call the 51Did client makes to the remote server keeps to the
 [Cloud Request Engine's rules for HTTP requests](../pipeline-specification/pipeline-elements/cloud-request-engine.md#http-requests).
 In particular it MUST NOT follow a redirect, whatever credential it carries,
 and a redirect answer is a failure whose message shows no credential.
+
+The 51Did client and the
+[Human Confidence class library](../pipeline-specification/features/human-confidence.md#the-human-confidence-class-library)
+name the License Key they are given `licenseKey`, in the language's own
+case, such as `license_key` in Python. A package that released an earlier
+spelling keeps it as an obsolete alias, marked as its language marks a
+member obsolete.
 
 ## What a package does not expose
 
