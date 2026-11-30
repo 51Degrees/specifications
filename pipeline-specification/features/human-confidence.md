@@ -24,9 +24,11 @@ sets out.
 | `HumanConfidence`       | `High`, `Medium`, or `Low` |
 | `HumanConfidenceSource` | `Active` or `Passive`      |
 
-HumanConfidence can also be `Unknown`, which the built-in script in
+HumanConfidence is never `Unknown`. Where it can't be worked out, it has no
+value, with a message that says what happened and what to do, and the
+built-in script in
 [Derived Property Element](../pipeline-elements/derived-property-element.md)
-returns. A sealed result always redeems to `High`, `Medium`, or `Low`.
+does the same. A sealed result always redeems to `High`, `Medium`, or `Low`.
 
 HumanConfidenceSource says how HumanConfidence was worked out, and the
 Evidence decides it. The visitor's JA4, H2 and IP address give a `Passive`
@@ -58,8 +60,8 @@ the ones the Pipeline gives without this page, which where the Pipeline uses
 the cloud are the ones in the `derived` member of the remote server's
 response.
 
-Where the request has no sealed result, HumanConfidence is High, Medium, Low
-or Unknown and nothing else. If the remote server returns any other string,
+Where the request has no sealed result, HumanConfidence is High, Medium or
+Low and nothing else. If the remote server returns any other string,
 for example a sealed value meant for a server to redeem, the Property has no
 value and the [Missing Properties](properties.md#missing-properties) reason
 applies.
