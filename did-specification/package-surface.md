@@ -361,12 +361,9 @@ HumanConfidence out of its request.
 
 A server's call reaches the remote server over the server's own connection,
 so the visitor is never judged on that connection. A server supplies the
-visitor's JA4, H2 and IP address as `ja4`, `h2`, and `client-ip`, and on a
-call through a server, as
-[Human Confidence](../pipeline-specification/features/human-confidence.md#what-a-consumer-reads)
-defines it, a `Passive` Value is worked out from those three alone. Where any
-of them is missing, HumanConfidence has no value. A server that passes the
-browser test answers on supplies all three as well.
+visitor's JA4, H2, and IP address as `ja4`, `h2`, and `client-ip`, and on a
+call through a server only what the server supplies counts. A server that
+passes the browser test answers on supplies those as well.
 
 A sealed Human Confidence result sent back to the remote server adds nothing
 to a 51Did. A caller can use the 51Did alone, without redeeming any sealed

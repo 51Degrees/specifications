@@ -412,7 +412,7 @@ using (var flowData = pipeline.CreateFlowData())
 ```
 
 The `HumanConfidence` script used above reads Properties under `device`
-and under `ip`, and returns one of `High`, `Medium` or `Low`, or no value where
+and under `ip`, and returns one of `High`, `Medium`, or `Low`, or no value where
 it can't work one out. It never returns `Unknown`.
 The script names each Property it reads, and the shared script repository
 under [Sources](#sources) holds the script. Naming a Property in a script

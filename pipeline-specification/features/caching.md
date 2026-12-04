@@ -157,8 +157,17 @@ cloud service instead.
 
 A redeemed [Human Confidence](human-confidence.md) Value is another such
 value, because a sealed result redeems once. For the Cloud Request Engine, a
-request whose Evidence holds `query.humanconfidence` with a value that is
-not empty is neither stored in nor served from the cache, and the request
-goes to the cloud service instead.
+request whose Evidence holds `query.humanconfidence` with a value that is not
+empty or only white space is neither stored in nor served from the cache, and
+the request goes to the cloud service instead. A response that holds, in any
+element, a `humanconfidence` other than `High`, `Medium`, or `Low`, or a
+`browsertestsjavascript` that is not empty, is neither stored in nor served
+from the cache either, because it carries a sealed result.
+
+A request also carries values made for the one request in its Evidence. For
+the Cloud Request Engine, a request whose Evidence holds `session-id`,
+`sequence`, `ja4`, or `h2`, under any prefix and in any case, is neither
+stored in nor served from the cache, because the result it asks for is made
+for that one request.
 
 Every other response is cached as before.

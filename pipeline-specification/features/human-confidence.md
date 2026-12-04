@@ -30,19 +30,15 @@ built-in script in
 [Derived Property Element](../pipeline-elements/derived-property-element.md)
 does the same. A sealed result always redeems to `High`, `Medium`, or `Low`.
 
-HumanConfidenceSource says how HumanConfidence was worked out, and the
-Evidence decides it. The visitor's JA4, H2 and IP address give a `Passive`
-Value. The answers to the 51Degrees browser tests, with those three, give an
-`Active` Value. A sealed result, once redeemed, gives the Value and the
-source it carries. With none of these there is no Value.
+HumanConfidenceSource is `Passive` or `Active`. A sealed result, once
+redeemed, gives the Value and the source it carries.
 
 A server's call reaches the remote server over the server's own connection,
 so what the remote server sees of that connection is the server's and never
 the visitor's. On a call through a server only what the server supplies
 counts, being the visitor's `ja4`, `h2`, and `client-ip`, as the remote
-server receives them. Through a server, a `Passive` Value needs all three,
-and where any of them is missing HumanConfidence has no value. A server
-that passes on the browser test answers supplies all three as well.
+server receives them. A server that passes on the browser test answers
+supplies those as well.
 
 The route decides whether HumanConfidence is sealed, never its source.
 Through the web browser, HumanConfidence is always a sealed result, whether
@@ -113,8 +109,8 @@ A request carries a sealed result where its Evidence holds
 `query.humanconfidence` with a value that is not empty or only white space.
 A value that is empty or only white space is no sealed result, and the
 package does not send it to the remote server. On every request that
-carries a sealed result, the language package's server-side Pipeline MUST redeem the sealed
-result itself, as
+carries a sealed result, the Cloud Request Engine in the package's
+server-side Pipeline MUST redeem the sealed result itself, as
 [Redeeming through the JSON call](#redeeming-through-the-json-call) sets
 out, and MUST give the two Properties as this table says.
 
@@ -205,6 +201,11 @@ in any letter case, MUST therefore be left out of the call, as the Engine's
 for `values`, `resource`, `license`, and `licence`, and the package's own
 transaction sent as `transaction` in its place. `challenge` is left out as
 well, because it is the older name for the same value.
+
+The page id travels only to the browser, so Evidence whose key strips to
+`humanconfidencepage`, in any letter case and under any prefix, is left out
+of the call too. Only `query.humanconfidence` carries the sealed result to
+redeem, so a `humanconfidence` under any other prefix is left out as well.
 
 The call carries the
 [License Key](../pipeline-elements/cloud-request-engine.md#license-key) from
@@ -357,10 +358,7 @@ License Key, or the transaction to a log entry or an error message.
 The remote server redeems sealed Human Confidence results and sealed 51Did
 creator context results under the same rules.
 
-- A sealed result redeems once on each instance of the remote server. Each
-  instance keeps its own record of what it has redeemed, so a caller that
-  needs single use across every instance applies its own once-only rule as
-  well.
+- A sealed result redeems once.
 - A sealed result redeems within 10 seconds of being made.
 - A sealed result redeems only for the account it was made for.
 - A sealed result made with a transaction redeems only with that
@@ -374,8 +372,8 @@ shape. `id/redeem` redeems a sealed 51Did creator context result, as
 [Package surface](../../did-specification/package-surface.md#a-sealed-creator-context-result)
 sets out for a package. `hc/redeem` redeems a sealed Human Confidence result
 for a server that calls it itself or through the
-[Human Confidence class library](#the-human-confidence-class-library). A
-Pipeline redeems through the JSON call instead.
+[Human Confidence class library](#the-human-confidence-class-library). Through
+a Pipeline, the Cloud Request Engine redeems through the JSON call instead.
 
 Both endpoints take the sealed result as `sealedResult` and the License Key
 of the account it was made for, plus `transaction` if the sealed result was
@@ -409,10 +407,10 @@ every other answer.
 `verifiedAt` is when the check was made, in UTC to the second, and
 `secondsSinceVerified` is the number of seconds since then.
 
-At `hc/redeem`, `humanConfidence` is always `High`, `Medium`, or `Low`, and
-it is `Medium` whenever `status` is not `success`. Where `status` is
-`success`, `humanConfidenceSource` is `Passive` or `Active`, as the sealed
-result carries it.
+At `hc/redeem`, `humanConfidence` is `High`, `Medium`, or `Low`. Wherever
+`status` is not `success`, `humanConfidence` is `Medium` and there is no
+`humanConfidenceSource`. Where `status` is `success`, `humanConfidenceSource`
+is `Passive` or `Active`, as the sealed result carries it.
 
 At `id/redeem`, the unsealed result is present only where `status` is
 `success`. On any other status, `context` holds the same word as `status`,
@@ -481,7 +479,7 @@ not name HumanConfidence completes exactly as before. A request where the
 remote server hands out no browser tests, such as one from a server that
 does not pass the page's script on, gets a `Passive` Value with no delay,
 sealed where it comes through the browser and in the clear where it comes
-through a server that supplies the visitor's JA4, H2 and IP address.
+through a server that supplies the visitor's JA4, H2, and IP address.
 
 A package's documentation MUST say that naming HumanConfidence delays the
 client script's complete handlers in this way, and that a page can read
@@ -515,9 +513,7 @@ keep to these rules.
 | The sealed result | Add it to any Element Data, or to the output of the [JSON Builder](../pipeline-elements/json-builder.md) or the [JavaScript Builder](../pipeline-elements/javascript-builder.md)       |
 | The License Key   | Put it into anything a page receives, including the output of the JSON Builder and the JavaScript Builder                                                                            |
 
-A package SHOULD NOT offer the consumer an accessor for the transaction. Some
-languages can't keep a value from the consumer in every case, so this is not
-a MUST.
+A package SHOULD NOT offer the consumer an accessor for the transaction.
 
 A package MUST NOT write the sealed result, the License Key, or the
 transaction, in whole or in part, to a log entry or an error message. For
@@ -546,6 +542,9 @@ There MUST be a test for each of these:
   remote server
 - A request that carries a sealed result is neither stored in nor served
   from a cache
+- A response that carries a sealed result, a `humanconfidence` other than
+  `High`, `Medium`, or `Low` in any element or a browser tests script that is
+  not empty, is neither stored in nor served from a cache
 - The call holds one transaction, being the one the package kept, sent as
   `transaction`, where the request's Evidence also holds a `transaction` or
   a `challenge`
