@@ -333,8 +333,8 @@ The class library exposes three values from the answer.
 | **Value**              | **From the answer**                                                                                                                        |
 |------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
 | HumanConfidence        | `humanConfidence`, being `High`, `Medium`, or `Low`                                                                                        |
-| HumanConfidenceSource  | `humanConfidenceSource`, being `Passive` or `Active`, where the Redemption outcome is Success, and no value otherwise                      |
-| The Redemption outcome | `status`, with the values that [The Redemption outcome](../../did-specification/package-surface.md#the-redemption-outcome) gives for 51Did |
+| HumanConfidenceSource  | `humanConfidenceSource`, being `Passive` or `Active`                                                                                       |
+| The Redemption outcome | `status`, with the values that [The Redemption outcome](../../did-specification/package-surface.md#the-redemption-outcome) gives for 51Did. Wherever it is not Success, HumanConfidence is `Medium` and HumanConfidenceSource has no value. |
 
 The class library reads the answer where the status code is 200 or 503, and
 reports a 503 as Unconfirmed whatever its body holds. Where the body of a
@@ -342,11 +342,10 @@ reports a 503 as Unconfirmed whatever its body holds. Where the body of a
 outcome as Unreadable. It does the same where `status` is `success` but
 `humanConfidence` is not `High`, `Medium`, or `Low`, or
 `humanConfidenceSource` is not `Passive` or `Active`, because a package MUST
-NOT read a value it does not know as a pass. Wherever the Redemption outcome
-is not Success, HumanConfidence is `Medium`. It makes one request for each sealed result and
-never repeats it, because a sealed result redeems once. For any other status
-code, and where the request does not complete, it raises an error and
-reports no outcome, as the 51Did client does.
+NOT read a value it does not know as a pass. It makes one request for each
+sealed result and never repeats it, because a sealed result redeems once.
+For any other status code, and where the request does not complete, it
+raises an error and reports no outcome, as the 51Did client does.
 
 Its calls keep to the
 [Cloud Request Engine's rules for HTTP requests](../pipeline-elements/cloud-request-engine.md#http-requests),
