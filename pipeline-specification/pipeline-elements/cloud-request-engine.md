@@ -197,6 +197,10 @@ output by that key.
 |---------------|----------|---------------------------------------------------|
 | json-response | string   | The raw JSON response body from the HTTP request. |
 
+`json-response` is a [lazy property](../features/thread-safety.md#lazy-properties)
+whose task is the HTTP request the Engine starts while it processes, as
+[processing](#processing) describes.
+
 An example of the JSON response received from the server:
 
 ```json
@@ -357,6 +361,34 @@ every Evidence value in the Flow Data, apart from the reserved names and the
 web request view below. The HTTP API used for access to 51Degrees servers is
 defined at <https://cloud.51degrees.com/api-docs/index.html>.
 
+The Engine builds the request from the Evidence while it processes, on the
+thread that processes the Flow Data. It then starts the HTTP request, adds its
+Element Data with `json-response` as a
+[lazy property](../features/thread-safety.md#lazy-properties) whose task is
+that request, and returns without waiting for the response. Every reader of
+`json-response`, including the
+[Cloud Aspect Engines](cloud-aspect-engine.md#processing), waits on that task.
+The task holds only the request it was given, and never reads the Flow Data.
+Where the request fails, every reader waiting on the task gets the failure,
+as [lazy properties](../features/thread-safety.md#lazy-properties) describes.
+The first reader to meet the failure while the Flow Data is still being
+processed MUST record it once in the Flow Data's errors, as an error of the
+Cloud Request Engine and not of the reader, under the errors lock where the
+reader is a member of a parallel group, so that
+[exception handling](../features/exception-handling.md#lazy-properties)
+treats it as a failure of the Cloud Request Engine's processing. A failure
+met once processing has finished cannot be recorded, because writes to a
+finished Flow Data fail, so it reaches only the reader, as an error from the
+read.
+
+Where a package cannot run a task in the background, as PHP cannot, there is
+no task. The Engine makes the request and waits for the response while it
+processes, as [lazy properties](../features/thread-safety.md#lazy-properties)
+describes, so a failed request is recorded as the Cloud Request Engine's own
+error, as
+[exception handling](../features/exception-handling.md#process-function)
+describes.
+
 The Engine does not limit the request to the
 [accepted Evidence](#accepted-evidence) that the `evidencekeys` request
 returns, so it also sends Evidence the server does not list. What the server
@@ -381,6 +413,10 @@ field of the same name, or a second spelling of the same credential, in the
 request with no way for either side to know which one applied. The rule covers
 `resource`, `license` and `licence` as well as `values`, and does not depend on
 which keys the server advertises.
+
+The Engine also leaves out of the request Evidence whose key strips to
+`humanconfidencepage`, under any prefix and in any case, because the page id is
+for the browser and is never sent to the remote server.
 
 The web request view that a web integration adds under `server.http-request`,
 as [web integration](../features/web-integration.md#populating-evidence)
@@ -459,6 +495,14 @@ Second, there are several scenarios that SHOULD cause an error to be thrown:
 
 Similarly to the `errors` array, any entries in the `warnings` array in the
 response MUST be logged as warnings.
+
+Third, a request to the remote server MUST NOT follow a redirect, whatever
+credential it carries, being a Resource Key, a License Key, or none. A
+redirect answer is a failure. Its error names the endpoint and the status
+code and shows no credential. This holds for every client a package makes
+for the remote server, the
+[51Did client](../../did-specification/package-surface.md) included, and a
+test MUST show that a redirect is not followed.
 
 ### Recovery Mode
 **Note:** currently supported by the .NET and Rust implementations.
