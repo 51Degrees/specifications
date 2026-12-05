@@ -150,13 +150,22 @@ uses a Pipeline only shows the two Properties being read.
 Each sealed result is bound to the page that asked for it by a
 **transaction**, a value used for one page only. The name is the one a
 [sealed 51Did creator context result](../../did-specification/package-surface.md#a-sealed-creator-context-result)
-uses. For Human Confidence the package issues the transaction, so a
-transaction is REQUIRED for every sealed result the package redeems. For
-51Did the caller issues it, and it is OPTIONAL.
+uses. Through a Pipeline the package issues the transaction, so a
+transaction is REQUIRED for every sealed result a Pipeline redeems. Outside
+a Pipeline, and for 51Did, the caller issues the transaction and it is
+OPTIONAL. The
+[Human Confidence class library](#the-human-confidence-class-library) sends
+whatever transaction the caller gives it, even an empty one, which is what
+the 51Did client does for a sealed creator context result. `hc/redeem`
+accepts any transaction it is sent, empty or not, and redeems only where
+the transaction matches (see
+[How the remote server redeems a sealed result](#how-the-remote-server-redeems-a-sealed-result)).
 
 In this specification a challenge is only a type of browser test, and never
 this value. The transaction was once called a challenge, and 51Did keeps
 `challenge` as an obsolete name for it.
+
+The three rules below apply through a Pipeline.
 
 1. The package MUST give each page it serves a new transaction, and MUST
    keep the transaction on the server, under a page id it puts in the page.
@@ -169,16 +178,18 @@ this value. The transaction was once called a challenge, and 51Did keeps
    It looks the transaction up by the `query.humanconfidencepage` the page
    sends back, then deletes it, so each page id works once.
 
-A package MUST NOT use one transaction for two pages, and MUST NOT take the
-transaction it redeems with from the request. The package issues and checks
-the transaction itself. The consumer's page code carries the transaction
-and the page id, as the package's documentation shows, but the consumer
-never makes or reads either.
+When it works through a Pipeline, a package MUST NOT use one transaction
+for two pages, and MUST NOT take the transaction it redeems with from the
+request. The package issues and checks the transaction itself. The
+consumer's page code carries the transaction and the page id in the way
+the package's documentation shows, but the consumer never makes or reads
+either.
 
-The package keeps the transaction on the server that served the page, so
-the request that carries the sealed result has to reach that server. Where
-it reaches another server, that server holds no transaction for the page,
-and the sealed result is not redeemed.
+The server that served the page is where the package keeps a transaction
+it issues through a Pipeline, so the request that carries the sealed
+result has to reach that server. If the request reaches another server,
+that server holds no transaction for the page and the sealed result is
+not redeemed.
 
 ## Redeeming through the JSON call
 
@@ -550,8 +561,14 @@ There MUST be a test for each of these:
   a `challenge`
 - No log entry and no error message holds the sealed result, the License
   Key, or the transaction
-- A read of HumanConfidence or HumanConfidenceSource with a credential that
-  does not carry it gives no value and the message that says why
+- Where the request carries no sealed result, a read of HumanConfidence or
+  HumanConfidenceSource with a credential that does not carry it gives no
+  value and the message that says why, described in
+  [What a consumer reads](#what-a-consumer-reads)
+- With a sealed result on the request, a response whose `errors` list says
+  the credential does not cover HumanConfidence gives HumanConfidence
+  `Medium` and HumanConfidenceSource no value, with the message for
+  HumanConfidence not covered
 
 ## Notes for implementers
 
