@@ -414,6 +414,10 @@ request with no way for either side to know which one applied. The rule covers
 `resource`, `license` and `licence` as well as `values`, and does not depend on
 which keys the server advertises.
 
+The Engine also leaves out of the request Evidence whose key strips to
+`humanconfidencepage`, under any prefix and in any case, because the page id is
+for the browser and is never sent to the remote server.
+
 The web request view that a web integration adds under `server.http-request`,
 as [web integration](../features/web-integration.md#populating-evidence)
 describes, MUST also be left out of the request, in any letter case, because it
@@ -491,6 +495,14 @@ Second, there are several scenarios that SHOULD cause an error to be thrown:
 
 Similarly to the `errors` array, any entries in the `warnings` array in the
 response MUST be logged as warnings.
+
+Third, a request to the remote server MUST NOT follow a redirect, whatever
+credential it carries, being a Resource Key, a License Key, or none. A
+redirect answer is a failure. Its error names the endpoint and the status
+code and shows no credential. This holds for every client a package makes
+for the remote server, the
+[51Did client](../../did-specification/package-surface.md) included, and a
+test MUST show that a redirect is not followed.
 
 ### Recovery Mode
 **Note:** currently supported by the .NET and Rust implementations.
