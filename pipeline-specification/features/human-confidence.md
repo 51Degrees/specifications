@@ -463,11 +463,29 @@ arrives when the call requested HumanConfidence.
 
 ## When a page's results complete
 
-A request that names HumanConfidence is also given the browser tests, as
-the JavaScript Property `browserderived.BrowserTestsJavaScript`. The
+A request that names HumanConfidence is also given the browser tests. They
+are Properties of the `browserderived` Element whose
+[metadata](properties.md#property-metadata) gives the
+[javascript type](properties.md#the-javascript-type), and there can be any
+number of them. The remote server returns `browserderived` like any other
+Element. A package MUST put every Property of `browserderived` that the
+remote server returns into the Flow Data, through an Engine that reads
+`browserderived` from the response as a
+[Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md#processing)
+reads its Element. That Engine takes each Property's type from the
+[Cloud Request Engine](../pipeline-elements/cloud-request-engine.md)'s
+accessible Properties, so the
+[JSON Builder](../pipeline-elements/json-builder.md) lists its JavaScript
+Properties like any other. Until those are read, the Engine works out each
+type from the value, as any Cloud Aspect Engine does, so no browser test
+is listed or run, and the page gets HumanConfidenceSource `Passive`. The
+metadata alone says which Properties are browser tests, so this
+specification names none of them. A package's
+client side JavaScript processing MUST handle each one as it handles any
+other JavaScript Property, and a package MUST NOT single out any one by a
+name written into the package. The
 [JavaScript Builder](../pipeline-elements/javascript-builder.md)'s client
-script runs it like any other JavaScript Property, and sends the answers
-with its next request. So on a page:
+script runs them, and sends the answers with its next request. So on a page:
 
 - The first response holds every Property the request named.
   HumanConfidenceSource is `Passive`, and HumanConfidence is a sealed
@@ -554,8 +572,23 @@ There MUST be a test for each of these:
 - A request that carries a sealed result is neither stored in nor served
   from a cache
 - A response that carries a sealed result, a `humanconfidence` other than
-  `High`, `Medium`, or `Low` in any element or a browser tests script that is
-  not empty, is neither stored in nor served from a cache
+  `High`, `Medium`, or `Low` in any element or a JavaScript Property of the
+  `browserderived` Element that is not empty, is neither stored in nor
+  served from a cache
+- Two Properties of the `browserderived` Element under names the test
+  makes up, which the accessible Properties give the javascript type, both
+  reach the Flow Data and are both run by the client script with their
+  answers sent on the next request
+- A response that holds a Property of `browserderived` under a name the
+  test makes up, with a value, is neither stored in nor served from a
+  cache in each case the [caching rule](caching.md) gives
+  - Only the accessible Properties give it the javascript type, under its
+    name in a different letter case from the response
+  - Only the response's `javascriptProperties` lists it
+  - Only `javascriptProperties` lists it, in a different letter case from
+    the response
+  - The accessible Properties list no type for it and the response has no
+    `javascriptProperties`
 - The call holds one transaction, being the one the package kept, sent as
   `transaction`, where the request's Evidence also holds a `transaction` or
   a `challenge`

@@ -161,10 +161,19 @@ request whose Evidence holds `query.humanconfidence` with a value that is not
 empty or only white space is neither stored in nor served from the cache, and
 the request goes to the cloud service instead. A response that holds, in any
 element, a `humanconfidence` other than `High`, `Medium`, or `Low`, or a
-`browsertestsjavascript` that is not empty, carries a sealed result, and is
-neither stored in nor served from the cache. A sealed result is time-limited
-and redeems once, so a cached copy would serve a sealed result that has
-expired or been redeemed.
+[JavaScript Property](properties.md#the-javascript-type) of the
+`browserderived` Element that is not empty, carries a sealed result, and is
+neither stored in nor served from the cache. A Property of `browserderived`
+is a JavaScript Property where the response lists it in
+`javascriptProperties`, as `browserderived.` followed by its name, the
+whole entry matched in any letter case, or where the Cloud Request
+Engine's accessible Properties give it the javascript type, its name again
+matched in any letter case. Where the
+accessible Properties list no type for it and the response has no
+`javascriptProperties`, any Property of `browserderived` that is not empty
+counts as one.
+A sealed result is time-limited and redeems once, so a cached copy would
+serve a sealed result that has expired or been redeemed.
 
 A request also carries values made for the one request in its Evidence. For
 the Cloud Request Engine, a request whose Evidence holds `session-id`,
