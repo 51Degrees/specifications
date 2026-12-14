@@ -410,7 +410,6 @@ therefore leave out of the request:
 - Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
-- `id.email` and `id.salt`, matched in the same way.
 - Any key whose prefix is `query.`, which carries both query string and form
   parameters, unless its field starts with `51D_` or a Flow Element in the
   Pipeline accepts it, as
