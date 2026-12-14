@@ -357,8 +357,9 @@ above is recommended so a Pipeline can also be built entirely offline.
 ## Processing
 
 The Engine processes Flow Data by making an HTTP request to the server with
-every Evidence value in the Flow Data, apart from the reserved names and the
-web request view below. The HTTP API used for access to 51Degrees servers is
+the Evidence values in the Flow Data, apart from the reserved names, the web
+request view and the Evidence that usage sharing never shares, all described
+below. The HTTP API used for access to 51Degrees servers is
 defined at <https://cloud.51degrees.com/api-docs/index.html>.
 
 The Engine builds the request from the Evidence while it processes, on the
@@ -395,13 +396,42 @@ returns, so it also sends Evidence the server does not list. What the server
 uses changes over time, and knowing about the other Evidence is important to
 continued optimization.
 
+The request MUST NOT carry Evidence that the
+[Usage Sharing Element](usage-sharing-element.md) never shares, so the remote
+server is sent no more than usage sharing could send it. That Evidence is
+every key for which the usage sharing filter function returns false whatever
+the configuration and even when all Evidence is shared, as
+[Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
+same rules apply here, with keys compared without regard to case, and they
+apply whether or not the Pipeline has a Usage Sharing Element. The Engine MUST
+therefore leave out of the request:
+
+- `header.cookie`, the Cookie header of the request.
+- Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
+- `request-query` and `request-path`, matched as the whole key or after a `.`,
+  such as `server.request-query` and `server.request-path`.
+- `id.email` and `id.salt`, matched in the same way.
+- Any key whose prefix is `query.`, which carries both query string and form
+  parameters, unless its field starts with `51D_` or a Flow Element in the
+  Pipeline accepts it, as
+  [Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)
+  describes. The Cloud Request Engine is itself a Flow Element in the
+  Pipeline, so a `query.` key in its accepted Evidence is accepted.
+
+These rules are applied to the Evidence keys before their prefixes are
+removed. The rules of the Usage Sharing Element that depend on its
+configuration, such as its header block list, do not apply to the request.
+Every header other than Cookie, and every cookie whose name starts with `51D_`,
+is still sent when the `evidencekeys` request does not list it.
+
 The server can handle Evidence in a number of different forms, but where
 possible, URL-encoded form data will be used. This is constructed
 by adding the [credentials](#credentials) that were configured, being the
 Resource Key using the key `resource` and the License Key using the key
 `license`, then the [Requested Properties](#requested-properties) using the
-key `values` where a list was configured, then adding every value from the
-Flow Data Evidence apart from the reserved names and the web request view.
+key `values` where a list was configured, then adding each value from the
+Flow Data Evidence apart from the reserved names, the web request view and the
+Evidence that usage sharing never shares.
 
 The remote server advertises `query.values` among its accepted Evidence keys,
 so a value in the Flow Data Evidence could otherwise collide with the Property
