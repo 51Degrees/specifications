@@ -67,6 +67,12 @@ parameters below decides like any other. The
 `server.http-request` value itself is never shared, only the values read from
 it.
 
+The Usage Sharing Element itself never shares `id.email` or `id.salt` in usage
+sharing. The one exception is the request of the
+[Cloud Request Engine](cloud-request-engine.md#processing), which sends either
+key where a Flow Element in the Pipeline accepts that exact key. The remote
+server needs them to create a 51Did from a hashed email.
+
 It MUST also return false, whatever the configuration and even when all
 Evidence is shared, for any key whose prefix is `cookie.` and whose field does
 not start with `51D_`. The `51D_` cookies carry the values the 51Degrees

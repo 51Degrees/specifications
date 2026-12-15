@@ -398,7 +398,8 @@ continued optimization.
 
 The request MUST NOT carry Evidence that the
 [Usage Sharing Element](usage-sharing-element.md) never shares, so the remote
-server is sent no more than usage sharing could send it. That Evidence is
+server is sent no more than usage sharing could send it, with the one
+exception for `id.email` and `id.salt` below. That Evidence is
 every key for which the usage sharing filter function returns false whatever
 the configuration and even when all Evidence is shared, as
 [Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
@@ -410,6 +411,12 @@ therefore leave out of the request:
 - Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
+- `id.email` and `id.salt`, matched as the whole key or after a `.`, unless a
+  Flow Element in the Pipeline accepts that exact key. This is the one
+  exception to the usage sharing rules. The remote server needs these values
+  to create a 51Did from a hashed email. A Flow Element that accepts
+  `query.id.email` lets `query.id.email` through, but not `header.id.email` or
+  the whole key `id.email`.
 - Any key whose prefix is `query.`, which carries both query string and form
   parameters, unless its field starts with `51D_` or a Flow Element in the
   Pipeline accepts it, as
@@ -420,8 +427,9 @@ therefore leave out of the request:
 These rules are applied to the Evidence keys before their prefixes are
 removed. The rules of the Usage Sharing Element that depend on its
 configuration, such as its header block list, do not apply to the request.
-Every header other than Cookie, and every cookie whose name starts with `51D_`,
-is still sent when the `evidencekeys` request does not list it.
+Apart from the keys above, every header other than Cookie, and every cookie
+whose name starts with `51D_`, is still sent when the `evidencekeys` request
+does not list it.
 
 The server can handle Evidence in a number of different forms, but where
 possible, URL-encoded form data will be used. This is constructed
