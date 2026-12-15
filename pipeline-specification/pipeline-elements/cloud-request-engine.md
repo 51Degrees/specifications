@@ -197,6 +197,10 @@ output by that key.
 |---------------|----------|---------------------------------------------------|
 | json-response | string   | The raw JSON response body from the HTTP request. |
 
+`json-response` is a [lazy property](../features/thread-safety.md#lazy-properties)
+whose task is the HTTP request the Engine starts while it processes, as
+[processing](#processing) describes.
+
 An example of the JSON response received from the server:
 
 ```json
@@ -353,9 +357,38 @@ above is recommended so a Pipeline can also be built entirely offline.
 ## Processing
 
 The Engine processes Flow Data by making an HTTP request to the server with
-every Evidence value in the Flow Data, apart from the reserved names and the
-web request view below. The HTTP API used for access to 51Degrees servers is
+the Evidence values in the Flow Data, apart from the reserved names, the web
+request view and the Evidence that usage sharing never shares, all described
+below. The HTTP API used for access to 51Degrees servers is
 defined at <https://cloud.51degrees.com/api-docs/index.html>.
+
+The Engine builds the request from the Evidence while it processes, on the
+thread that processes the Flow Data. It then starts the HTTP request, adds its
+Element Data with `json-response` as a
+[lazy property](../features/thread-safety.md#lazy-properties) whose task is
+that request, and returns without waiting for the response. Every reader of
+`json-response`, including the
+[Cloud Aspect Engines](cloud-aspect-engine.md#processing), waits on that task.
+The task holds only the request it was given, and never reads the Flow Data.
+Where the request fails, every reader waiting on the task gets the failure,
+as [lazy properties](../features/thread-safety.md#lazy-properties) describes.
+The first reader to meet the failure while the Flow Data is still being
+processed MUST record it once in the Flow Data's errors, as an error of the
+Cloud Request Engine and not of the reader, under the errors lock where the
+reader is a member of a parallel group, so that
+[exception handling](../features/exception-handling.md#lazy-properties)
+treats it as a failure of the Cloud Request Engine's processing. A failure
+met once processing has finished cannot be recorded, because writes to a
+finished Flow Data fail, so it reaches only the reader, as an error from the
+read.
+
+Where a package cannot run a task in the background, as PHP cannot, there is
+no task. The Engine makes the request and waits for the response while it
+processes, as [lazy properties](../features/thread-safety.md#lazy-properties)
+describes, so a failed request is recorded as the Cloud Request Engine's own
+error, as
+[exception handling](../features/exception-handling.md#process-function)
+describes.
 
 The Engine does not limit the request to the
 [accepted Evidence](#accepted-evidence) that the `evidencekeys` request
@@ -363,13 +396,49 @@ returns, so it also sends Evidence the server does not list. What the server
 uses changes over time, and knowing about the other Evidence is important to
 continued optimization.
 
+The request MUST NOT carry Evidence that the
+[Usage Sharing Element](usage-sharing-element.md) never shares, so the remote
+server is sent no more than usage sharing could send it, with the one
+exception for `id.email` and `id.salt` below. That Evidence is
+every key for which the usage sharing filter function returns false whatever
+the configuration and even when all Evidence is shared, as
+[Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
+same rules apply here, with keys compared without regard to case, and they
+apply whether or not the Pipeline has a Usage Sharing Element. The Engine MUST
+therefore leave out of the request:
+
+- `header.cookie`, the Cookie header of the request.
+- Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
+- `request-query` and `request-path`, matched as the whole key or after a `.`,
+  such as `server.request-query` and `server.request-path`.
+- `id.email` and `id.salt`, matched as the whole key or after a `.`, unless a
+  Flow Element in the Pipeline accepts that exact key. This is the one
+  exception to the usage sharing rules. The remote server needs these values
+  to create a 51Did from a hashed email. A Flow Element that accepts
+  `query.id.email` lets `query.id.email` through, but not `header.id.email` or
+  the whole key `id.email`.
+- Any key whose prefix is `query.`, which carries both query string and form
+  parameters, unless its field starts with `51D_` or a Flow Element in the
+  Pipeline accepts it, as
+  [Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)
+  describes. The Cloud Request Engine is itself a Flow Element in the
+  Pipeline, so a `query.` key in its accepted Evidence is accepted.
+
+These rules are applied to the Evidence keys before their prefixes are
+removed. The rules of the Usage Sharing Element that depend on its
+configuration, such as its header block list, do not apply to the request.
+Apart from the keys above, every header other than Cookie, and every cookie
+whose name starts with `51D_`, is still sent when the `evidencekeys` request
+does not list it.
+
 The server can handle Evidence in a number of different forms, but where
 possible, URL-encoded form data will be used. This is constructed
 by adding the [credentials](#credentials) that were configured, being the
 Resource Key using the key `resource` and the License Key using the key
 `license`, then the [Requested Properties](#requested-properties) using the
-key `values` where a list was configured, then adding every value from the
-Flow Data Evidence apart from the reserved names and the web request view.
+key `values` where a list was configured, then adding each value from the
+Flow Data Evidence apart from the reserved names, the web request view and the
+Evidence that usage sharing never shares.
 
 The remote server advertises `query.values` among its accepted Evidence keys,
 so a value in the Flow Data Evidence could otherwise collide with the Property
@@ -381,6 +450,10 @@ field of the same name, or a second spelling of the same credential, in the
 request with no way for either side to know which one applied. The rule covers
 `resource`, `license` and `licence` as well as `values`, and does not depend on
 which keys the server advertises.
+
+The Engine also leaves out of the request Evidence whose key strips to
+`humanconfidencepage`, under any prefix and in any case, because the page id is
+for the browser and is never sent to the remote server.
 
 The web request view that a web integration adds under `server.http-request`,
 as [web integration](../features/web-integration.md#populating-evidence)
@@ -459,6 +532,14 @@ Second, there are several scenarios that SHOULD cause an error to be thrown:
 
 Similarly to the `errors` array, any entries in the `warnings` array in the
 response MUST be logged as warnings.
+
+Third, a request to the remote server MUST NOT follow a redirect, whatever
+credential it carries, being a Resource Key, a License Key, or none. A
+redirect answer is a failure. Its error names the endpoint and the status
+code and shows no credential. This holds for every client a package makes
+for the remote server, the
+[51Did client](../../did-specification/package-surface.md) included, and a
+test MUST show that a redirect is not followed.
 
 ### Recovery Mode
 **Note:** currently supported by the .NET and Rust implementations.
