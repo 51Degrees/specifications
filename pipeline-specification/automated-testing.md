@@ -364,6 +364,30 @@ SetHeaders
 - check that headers are set correctly, where multiple attempts to set
   same header, for example
 
+### AgentSignature
+
+With a Device Detection Engine before the Agent Signature Element, and the
+Derived Property Element running the Human Confidence script after both:
+
+- check that a request with a desktop Chrome `User-Agent`, which Device
+  Detection reads as no crawler's, and a Web Bot Auth signature gives
+  `IsCrawler` true in the `device` Element Data and a `HumanConfidence` of
+  Low, for each of the outcomes Invalid, Unverified, Timeout and Verified
+- check that the same request with no signature headers leaves the `device`
+  Element Data as Device Detection wrote it, and the same
+  `HumanConfidence` as a Pipeline with no Agent Signature Element gives
+- check that a request with one of `Signature` and `Signature-Input` and
+  not the other, with signatures that carry another tag or none, or with a
+  `Signature-Agent` header alone, leaves `IsCrawler` as Device Detection
+  wrote it
+- check that a request with a Web Bot Auth signature and an unreadable
+  `Signature-Agent` header gives `IsCrawler` true
+- check that, where forwarded Evidence is trusted, a signature under the
+  `query.` keys gives `IsCrawler` true
+- check that, in a Pipeline with no Device Detection Engine, the Element
+  adds no error or warning and reports its own Properties as it does with
+  one
+
 ### JSONBuilder
 
 - check that the output is valid JSON

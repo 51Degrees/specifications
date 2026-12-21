@@ -3,7 +3,12 @@
 The Agent Signature Element reads the three HTTP request headers that an
 automated agent sends when it signs its request under the IETF Web Bot Auth
 protocol, checks the signature against a public key that the agent
-publishes, and reports what the signature proves.
+publishes, and reports what the signature proves. A request that carries a
+Web Bot Auth signature says it was sent by an automated agent, whether or
+not the signature checks out, so the Element also sets `IsCrawler` in the
+Element Data of
+[Device Detection](../../device-detection-specification/README.md), as
+[setting IsCrawler](#setting-iscrawler) describes.
 
 An **agent** here means a program that fetches pages on someone's behalf,
 such as a search crawler or an assistant acting for a user, rather than a
@@ -192,6 +197,10 @@ never looks like an answer. Only `AgentSignature` and
 
 Property names MUST be matched without regard to case.
 
+The Element also writes one Property of another Flow Element's Element
+Data, `IsCrawler` in the `device` Element Data of Device Detection, as
+[setting IsCrawler](#setting-iscrawler) describes.
+
 Where a Property has no value it MUST carry a message saying why. The
 messages are:
 
@@ -208,6 +217,87 @@ messages are:
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
 
+## Setting IsCrawler
+
+`IsCrawler` says whether the source of a request identifies itself as
+operating without human interaction. A request that carries a Web Bot Auth
+signature identifies itself so, whatever its `User-Agent` header says and
+whether or not the signature checks out. An agent that browses for its user
+with an ordinary browser's `User-Agent` is not found by Device Detection,
+so the Element sets `IsCrawler` itself, and every Flow Element after it,
+Human Confidence among them, reads the value the Element set.
+
+### When a request carries a Web Bot Auth signature
+
+A request carries a Web Bot Auth signature when the Evidence the Element
+reads holds both a `Signature` header and a `Signature-Input` header, and
+at least one signature in them is tagged `web-bot-auth`. A signature is
+tagged `web-bot-auth` when a member of `Signature-Input` carries the
+parameter `tag="web-bot-auth"` and a member of `Signature` has the same
+label. This follows section 5.2 of
+[draft-ietf-webbotauth-httpsig-protocol-01](https://datatracker.ietf.org/doc/html/draft-ietf-webbotauth-httpsig-protocol-01#section-5.2),
+which says of a Web Bot Auth signature that its "tag MUST be web-bot-auth".
+
+The Evidence is read as the [process](#process) reads it, so where
+forwarded Evidence is trusted and the request holds `query.signature` or
+`query.signature-input`, the `query.` keys are read.
+
+Whether the signature checks out does not matter. The Element sets
+`IsCrawler` for a request that carries a Web Bot Auth signature whatever
+the outcome, so it does so for every Invalid, Unverified, Timeout and
+Verified outcome that the process reaches with such a signature. Nor does
+the `Signature-Agent` header matter, so the Element sets `IsCrawler` for a
+request whose `Signature-Agent` header is missing or cannot be read, where
+its two other headers carry a signature tagged `web-bot-auth`.
+
+These requests do not carry a Web Bot Auth signature, and the Element does
+not set `IsCrawler` for them:
+
+- A request with no `Signature` and no `Signature-Input` header, which
+  reports Absent.
+- A request with one of the two headers and not the other.
+- A request whose `Signature` or `Signature-Input` header cannot be read,
+  since no signature can be found in it.
+- A request whose signatures all carry another tag or none, being HTTP
+  Message Signatures made for some purpose other than Web Bot Auth, which
+  reports Invalid with reason `TagMismatch`.
+- A request with a `Signature-Agent` header alone.
+
+### What the Element writes
+
+Where the request carries a Web Bot Auth signature, the Element sets
+`IsCrawler` to true, with a value, in the `device` Element Data, whatever
+Device Detection set it to. It changes no other Property of that Element
+Data. Where the request carries no Web Bot Auth signature, the Element does
+not write the `device` Element Data at all, so `IsCrawler` is what Device
+Detection set.
+
+Where the Flow Data holds no `device` Element Data, because the Pipeline
+has no Device Detection Engine, the Element writes nothing there and adds no
+error or warning. Its own Properties are not affected.
+
+### Where the Element goes in the Pipeline
+
+The Element MUST be added to the Pipeline after the Device Detection Engine,
+because Device Detection writes `IsCrawler` when it processes, and a value
+it writes after the Element would replace the Element's.
+
+The Element and Device Detection share the `device` Element Data, as
+[thread safety](../features/thread-safety.md#element-data) describes, so:
+
+- The Element MUST NOT be a member of a
+  [parallel](../advanced-features/parallel-processing.md) group, because a
+  member writes only its own Element Data. Where Device Detection is a
+  member of a group, the Element runs after that group.
+- A Device Detection Engine MUST NOT allow a cache to be added, as
+  [caching](../features/caching.md) requires of an Engine whose Element Data
+  another Flow Element also writes. Neither Device Detection Engine allows
+  one today. The
+  [on-premise](../../device-detection-specification/pipeline-elements/device-detection-on-premise.md)
+  Engine supports no results cache, and a cache added to a
+  [Cloud Aspect Engine](cloud-aspect-engine.md#configuration-options) is
+  ignored.
+
 ## Process
 
 Nearly every request carries no signature at all, so the Element MUST test
@@ -216,8 +306,11 @@ MUST answer that case from values that do not change between requests.
 
 The steps below run in order and stop at the first failure. Each failure
 names the status and the reason code that the two mandatory Properties
-report. The Element MUST NOT throw for any header content, whatever a
-sender puts in the three headers, and MUST NOT stop the Pipeline.
+report. Whatever the steps decide, the Element then sets `IsCrawler` where
+the request carries a Web Bot Auth signature, as
+[setting IsCrawler](#setting-iscrawler) describes. The Element MUST NOT
+throw for any header content, whatever a sender puts in the three headers,
+and MUST NOT stop the Pipeline.
 
 1. Neither `header.signature` nor `header.signature-input` is present,
    nor, where forwarded Evidence is trusted, `query.signature` or
