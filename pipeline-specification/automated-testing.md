@@ -380,6 +380,11 @@ Derived Property Element running the Human Confidence script after both:
   not the other, with signatures that carry another tag or none, or with a
   `Signature-Agent` header alone, leaves `IsCrawler` as Device Detection
   wrote it
+- check, with `Signature` holding a member `sig1`, that a `Signature-Input`
+  of `sig1=?1;tag="web-bot-auth"`, a bare item and not an Inner List,
+  leaves `IsCrawler` as Device Detection wrote it, that an Inner List with
+  `tag="web-bot-auth"` gives `IsCrawler` true, and that an Inner List
+  without the tag leaves it
 - check that a request with a Web Bot Auth signature and an unreadable
   `Signature-Agent` header gives `IsCrawler` true
 - check that, where forwarded Evidence is trusted, a signature under the

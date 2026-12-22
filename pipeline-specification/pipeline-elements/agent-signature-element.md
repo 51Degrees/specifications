@@ -231,11 +231,19 @@ the value the Element set.
 A request carries a Web Bot Auth signature when the Evidence the Element
 reads holds both a `Signature` header and a `Signature-Input` header, and
 at least one signature in them is tagged `web-bot-auth`. A signature is
-tagged `web-bot-auth` when a member of `Signature-Input` carries the
-parameter `tag="web-bot-auth"` and a member of `Signature` has the same
-label. This follows section 5.2 of
-[draft-ietf-webbotauth-httpsig-protocol-01](https://datatracker.ietf.org/doc/html/draft-ietf-webbotauth-httpsig-protocol-01#section-5.2),
-which says of a Web Bot Auth signature that its "tag MUST be web-bot-auth".
+tagged `web-bot-auth` only when a member of `Signature-Input` has a value
+that is an Inner List with the parameter `tag="web-bot-auth"` among its
+parameters, and a member of `Signature` has the same label. Section 4.1 of
+[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.1) says the
+value of each `Signature-Input` member "is the covered components ordered
+set serialized as an Inner List, including all signature metadata
+parameters identified by the label", and section 5.2 of
+[draft-ietf-webbotauth-httpsig-protocol-01](https://datatracker.ietf.org/doc/html/draft-ietf-webbotauth-httpsig-protocol-01#section-5.2)
+makes the tag one of those parameters, saying of a Web Bot Auth signature
+that its "tag MUST be web-bot-auth". A member whose value is not an Inner
+List, such as `sig1=?1;tag="web-bot-auth"`, is not a signature input, so
+it carries no signature tagged `web-bot-auth`, whatever parameters it
+has.
 
 The Evidence is read as the [process](#process) reads it, so where
 forwarded Evidence is trusted and the request holds `query.signature` or
@@ -260,6 +268,8 @@ not set `IsCrawler` for them:
 - A request whose signatures all carry another tag or none, being HTTP
   Message Signatures made for some purpose other than Web Bot Auth, which
   reports Invalid with reason `TagMismatch`.
+- A request where the only `Signature-Input` member carrying
+  `tag="web-bot-auth"` has a value that is not an Inner List.
 - A request with a `Signature-Agent` header alone.
 
 ### What the Element writes
