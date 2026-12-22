@@ -387,6 +387,13 @@ Derived Property Element running the Human Confidence script after both:
 - check that, in a Pipeline with no Device Detection Engine, the Element
   adds no error or warning and reports its own Properties as it does with
   one
+- check that, where Device Detection is added after the Element, building
+  the Pipeline writes one warning, and that, where it is added before, no
+  warning is written
+- in an implementation whose Engines can still process in a background
+  task, check that the Element sets `IsCrawler` after such a Device
+  Detection has finished, and sets nothing where that Device Detection
+  does not finish within its lazy loading timeout or fails
 
 ### JSONBuilder
 

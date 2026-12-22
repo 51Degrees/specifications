@@ -222,10 +222,9 @@ messages are:
 `IsCrawler` says whether the source of a request identifies itself as
 operating without human interaction. A request that carries a Web Bot Auth
 signature identifies itself so, whatever its `User-Agent` header says and
-whether or not the signature checks out. An agent that browses for its user
-with an ordinary browser's `User-Agent` is not found by Device Detection,
-so the Element sets `IsCrawler` itself, and every Flow Element after it,
-Human Confidence among them, reads the value the Element set.
+whether or not the signature checks out. So the Element sets `IsCrawler`
+itself, and every Flow Element after it, Human Confidence among them, reads
+the value the Element set.
 
 ### When a request carries a Web Bot Auth signature
 
@@ -276,11 +275,25 @@ Where the Flow Data holds no `device` Element Data, because the Pipeline
 has no Device Detection Engine, the Element writes nothing there and adds no
 error or warning. Its own Properties are not affected.
 
+Device Detection has finished writing its Element Data when the Element
+runs, because no Engine processes in a background task:
+[lazy loading](../advanced-features/lazy-loading.md) has no effect. Until
+an implementation has made lazy loading have no effect, where its Engines
+can still process in a background task, it MUST have the Element wait for
+Device Detection to finish, for no longer than that Device Detection's
+lazy loading timeout, before it sets `IsCrawler`, and MUST have it write
+nothing where that wait times out, is canceled, or Device Detection fails,
+because a value it wrote could then be replaced by, or written at the same
+time as, Device Detection's.
+
 ### Where the Element goes in the Pipeline
 
 The Element MUST be added to the Pipeline after the Device Detection Engine,
 because Device Detection writes `IsCrawler` when it processes, and a value
-it writes after the Element would replace the Element's.
+it writes after the Element would replace the Element's. Where Device
+Detection comes after the Element, the Element SHOULD write one warning
+when the Pipeline is built, saying so. The Pipeline is still built, and the
+Element still gives its own Properties.
 
 The Element and Device Detection share the `device` Element Data, as
 [thread safety](../features/thread-safety.md#element-data) describes, so:
