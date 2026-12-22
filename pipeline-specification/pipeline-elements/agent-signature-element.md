@@ -233,7 +233,8 @@ reads holds both a `Signature` header and a `Signature-Input` header, and
 at least one signature in them is tagged `web-bot-auth`. A signature is
 tagged `web-bot-auth` only when a member of `Signature-Input` has a value
 that is an Inner List with the parameter `tag="web-bot-auth"` among its
-parameters, and a member of `Signature` has the same label. Section 4.1 of
+parameters, and a member of `Signature` with the same label has a value
+that is a Byte Sequence. Section 4.1 of
 [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.1) says the
 value of each `Signature-Input` member "is the covered components ordered
 set serialized as an Inner List, including all signature metadata
@@ -243,7 +244,13 @@ makes the tag one of those parameters, saying of a Web Bot Auth signature
 that its "tag MUST be web-bot-auth". A member whose value is not an Inner
 List, such as `sig1=?1;tag="web-bot-auth"`, is not a signature input, so
 it carries no signature tagged `web-bot-auth`, whatever parameters it
-has.
+has. In the same way, section 4.2 of
+[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.2) says the
+value of each `Signature` member "is a Byte Sequence containing the
+signature value for the message signature identified by the label", so a
+`Signature` member whose value is not a Byte Sequence, such as `sig1=?1`
+or `sig1=abc`, is not a signature for that label, and a tagged signature
+input with only such a member does not count.
 
 The Evidence is read as the [process](#process) reads it, so where
 forwarded Evidence is trusted and the request holds `query.signature` or
@@ -270,6 +277,8 @@ not set `IsCrawler` for them:
   reports Invalid with reason `TagMismatch`.
 - A request where the only `Signature-Input` member carrying
   `tag="web-bot-auth"` has a value that is not an Inner List.
+- A request where every `Signature` member whose label matches a tagged
+  `Signature-Input` member has a value that is not a Byte Sequence.
 - A request with a `Signature-Agent` header alone.
 
 ### What the Element writes
