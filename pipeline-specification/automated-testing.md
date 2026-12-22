@@ -385,6 +385,15 @@ Derived Property Element running the Human Confidence script after both:
   leaves `IsCrawler` as Device Detection wrote it, that an Inner List with
   `tag="web-bot-auth"` gives `IsCrawler` true, and that an Inner List
   without the tag leaves it
+- check that a signature whose covered components name one identifier
+  twice, such as `"@authority"`, reports Invalid with reason `Malformed`,
+  and that the request still gives `IsCrawler` true
+- check that a signature whose covered components are all distinct, such
+  as `"host";x=1` to `"host";x=3000`, and whose base would hold more than
+  64 KB, reports Unverified with reason `BaseTooLarge` and still gives
+  `IsCrawler` true, while one with a base under the limit is checked as
+  before, and that a base of exactly 65,536 bytes is built and one of
+  65,537 is not
 - check, with a `Signature-Input` member `sig1` that is an Inner List with
   `tag="web-bot-auth"`, that a `Signature` member `sig1` holding a Byte
   Sequence gives `IsCrawler` true, and that `sig1=?1` and `sig1=abc`, which

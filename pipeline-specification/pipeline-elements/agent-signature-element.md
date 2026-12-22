@@ -363,39 +363,50 @@ and MUST NOT stop the Pipeline.
    implementation checks three), because each one can cost a
    directory wait and the header is written by the sender. Signatures
    carrying other tags are discarded without counting.
-4. The signature's `created` or `expires` names a time outside the range
+4. The signature's covered components name one component identifier more
+   than once. Status **Invalid**, reason `Malformed`. Section 2.1 of
+   [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.1) says
+   that "Within a single list of covered components, each component
+   identifier MUST occur only once". Two identifiers are the same unless
+   their names or their parameters differ, so they are compared in their
+   strict serialisation, which also finds one identifier spelled two legal
+   ways. This is checked before anything else about the signature, so no
+   signature base is built for it.
+5. The signature's `created` or `expires` names a time outside the range
    the implementation can hold. Status **Invalid**, reason `Malformed`.
    Carrying such a value forward as the nearest time the implementation
    can hold would make a `created` far in the future read as one long
-   ago, and the signature would then pass the check at step 6 rather
+   ago, and the signature would then pass the check at step 7 rather
    than failing it.
-5. The signature is missing `created`, `expires` or `keyid`. Status
+6. The signature is missing `created`, `expires` or `keyid`. Status
    **Invalid**, reason `MissingParameter`.
-6. `created` is later than now plus the clock skew, status **Invalid**,
+7. `created` is later than now plus the clock skew, status **Invalid**,
    reason `NotYetValid`. `expires` is earlier than now minus the clock skew,
    status **Invalid**, reason `Expired`. Where a maximum lifetime is
    configured and `expires` minus `created` is longer than it, status
    **Invalid**, reason `Expired`.
-7. No `Signature-Agent` member can be used for this signature, see
+8. No `Signature-Agent` member can be used for this signature, see
    [finding the agent](#finding-the-agent). Status **Unverified**, reason
    `NoAgent`. A signature with no key to check it against has not been
    found wanting, so the status is not Invalid.
-8. The member that applies carries its key set inline in a `data:` URI and
+9. The member that applies carries its key set inline in a `data:` URI and
    the Element is not configured to accept an inline key set. Status
    **Unverified**, reason `InlineDirectory`. A key set sent with the
    request is chosen by whoever sent the request, so a signature that
    checks out against it proves only that the sender holds the matching
    private key and says nothing about which agent sent the request.
-9. The covered components include neither `@authority` nor `@target-uri`.
+10. The covered components include neither `@authority` nor `@target-uri`.
    Status **Invalid**, reason `UnboundSignature`. The protocol draft has an
    agent cover one of the two so that the signature says something about
    the request it arrived on. A signature covering neither would check out
    just as well against a request sent to any other site, so one captured
    elsewhere could be replayed here.
-10. A covered component cannot be rebuilt from the accepted Evidence, see
+11. A covered component cannot be rebuilt from the accepted Evidence, see
     [rebuilding the signature base](#rebuilding-the-signature-base). Status
-    **Unverified**, reason `ComponentUnavailable`.
-11. The key directory is resolved through the cache, see
+    **Unverified**, reason `ComponentUnavailable`. Where every component
+    can be rebuilt but the signature base would hold more than 64 KB, the
+    base is not built. Status **Unverified**, reason `BaseTooLarge`.
+12. The key directory is resolved through the cache, see
     [obtaining the key](#obtaining-the-key).
     - The fetch has not finished when the wait budget runs out. Status
       **Timeout**, reason `DirectoryPending`.
@@ -410,16 +421,16 @@ and MUST NOT stop the Pipeline.
       Invalid where a directory that will not resolve is not.
     - The key carries `nbf` or `exp` values that exclude the moment named by
       `created`. Status **Invalid**, reason `KeyExpired`.
-12. The algorithm is settled from the key and the `alg` parameter, see
+13. The algorithm is settled from the key and the `alg` parameter, see
     [algorithms](#algorithms). Where the algorithm is not one the Element
     verifies, status **Unverified**, reason `UnsupportedAlgorithm`.
-13. The signature base is checked against the key. A signature that does
+14. The signature base is checked against the key. A signature that does
     not check out gives status **Invalid**, reason `SignatureMismatch`. A
     signature that checks out gives status **Verified**, reason `Verified`.
 
 Once the key directory has been read, the purpose and the agent card
 Properties are populated whatever the later steps decide, so a signature
-that fails at step 12 or 13 still reports what the agent publishes about
+that fails at step 13 or 14 still reports what the agent publishes about
 itself.
 
 ### Finding the agent
@@ -452,7 +463,7 @@ because a key fetched over plain HTTP proves nothing about who sent it. A
 `text/plain` is rejected. A directory carried in a `data:` URI is accepted
 only where the operator has turned the inline directory option on, which
 is off by default, and a signature resolved that way otherwise reports
-Unverified with reason `InlineDirectory` as step 8 of the
+Unverified with reason `InlineDirectory` as step 9 of the
 [process](#process) describes.
 
 The member that applies to a signature is the one that the signature covers,
@@ -492,8 +503,20 @@ strict form, such as one writing a space after a parameter semicolon.
 
 - A component identifier that is not a string MUST make the signature
   unverifiable.
-- A component listed twice MUST make the signature unverifiable, because
-  RFC 9421 forbids a base that is ambiguous.
+- A component identifier listed twice has already made the signature
+  Invalid at step 4 of the [process](#process), because RFC 9421 section
+  2.1 has each occur only once. An implementation that builds the base by
+  other means MUST still refuse such a list, because RFC 9421 forbids a
+  base that is ambiguous.
+- The signature base MUST hold no more than 64 KB, being 65,536 bytes of
+  the text above including the `"@signature-params"` line, counted before
+  the base is built: the length is added up as each value is found, and the
+  signature reports Unverified with reason `BaseTooLarge` as soon as it
+  passes the limit, without reading the components after it. An
+  implementation names the limit as a constant with its unit, such as
+  `MAX_SIGNATURE_BASE_BYTES`. The limit applies whatever the identifiers
+  are, so it holds for identifiers that differ only in a parameter. The
+  base of a Web Bot Auth signature is a few hundred bytes.
 - A header component named by one of the
   [accepted Evidence](#accepted-evidence) keys is taken from that Evidence.
   The value is trimmed of surrounding space, and a header seen more than
@@ -735,7 +758,7 @@ Notes for implementers:
 | **Reason code**      | **Status** | **Meaning**                                                                                          |
 |----------------------|------------|--------------------------------------------------------------------------------------------------------|
 | NoSignature          | Absent     | Neither the `Signature` header nor the `Signature-Input` header was present.                           |
-| Malformed            | Invalid    | One of the two headers was present without the other, or one of the three headers could not be read.    |
+| Malformed            | Invalid    | One of the two headers was present without the other, one of the three headers could not be read, or a signature named one component identifier more than once. |
 | TagMismatch          | Invalid    | No signature in the request carried the `web-bot-auth` tag.                                            |
 | MissingParameter     | Invalid    | The signature was missing one of the required `created`, `expires` and `keyid` parameters.             |
 | Expired              | Invalid    | The signature had expired, or it was valid for longer than the configured maximum lifetime.            |
@@ -749,6 +772,7 @@ Notes for implementers:
 | UnknownKey           | Invalid    | The key directory was read and holds no key with the key id the signature names, which is evidence that the key was withdrawn. |
 | KeyExpired           | Invalid    | The key itself was not valid at the time the signature was created.                                    |
 | UnsupportedAlgorithm | Unverified | The signature uses an algorithm this Element does not verify.                                          |
+| BaseTooLarge         | Unverified | The signature base would have held more than 64 KB, so the signature was not checked.                  |
 | SignatureMismatch    | Invalid    | The signature did not check out against the key the agent publishes.                                   |
 | Verified             | Verified   | The signature checked out against a key the agent publishes.                                           |
 
