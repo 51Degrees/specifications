@@ -136,7 +136,11 @@ write into an instance that other requests are reading, as
 checks this when it is built, at any depth of parallel groups, and does
 not build where a Flow Element in it writes into the Element Data of an
 Engine that has a cache. An Engine in such a Pipeline refuses a cache
-added after the Pipeline is built. A cache that stores a copy of the
+added after the Pipeline is built. The Element Data a Flow Element writes
+does not change once the Pipeline is built. Where an implementation
+cannot hold a Flow Element to that, the Engine checks again each time it
+is about to use its cache, and does not use it where the check fails. A
+cache that stores a copy of the
 instance and gives each request a copy of its own keeps this rule, and
 need not be refused.
 
