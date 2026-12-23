@@ -143,9 +143,7 @@ is about to use its cache, and does not use it where the check fails. A
 cache that stores a copy of the
 instance and gives each request a copy of its own keeps this rule, and
 need not be refused. These checks cover every supported way of building
-and configuring a Pipeline. A change made by going round the language,
-such as through reflection or by writing an object's private state, or a
-cache that says it gives copies when it does not, is outside them.
+and configuring a Pipeline.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
