@@ -132,7 +132,13 @@ allow a cache to be added.
 An Engine whose Element Data another Flow Element also writes MUST NOT
 allow a cache to be added either, because the other Flow Element would
 write into an instance that other requests are reading, as
-[thread safety](thread-safety.md#aspect-data) describes.
+[thread safety](thread-safety.md#aspect-data) describes. The Pipeline
+checks this when it is built, at any depth of parallel groups, and does
+not build where a Flow Element in it writes into the Element Data of an
+Engine that has a cache. An Engine in such a Pipeline refuses a cache
+added after the Pipeline is built. A cache that stores a copy of the
+instance and gives each request a copy of its own keeps this rule, and
+need not be refused.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
