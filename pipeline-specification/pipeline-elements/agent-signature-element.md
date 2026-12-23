@@ -618,15 +618,19 @@ request is made rather than trusted:
   `@` in the authority names a user rather than a host and is a well worn
   way of writing an address that reads as one host and connects to
   another.
-- An address written as an IP address in a loopback, private, link local,
-  carrier grade or IPv6 unique local range, or as the unspecified
-  address, MUST be refused. Those addresses only appear inside a network,
-  and a sender-chosen address in one of them is how a server is made to
-  fetch its own internal services. A name that resolves to such an
-  address cannot be refused this way, because the name is resolved when
-  the connection is made, so a deployment facing the public internet
-  SHOULD also route these fetches through an outbound proxy that enforces
-  an allow list.
+- A fetch MUST connect only to an address that the IANA IPv4 and IPv6
+  Special-Purpose Address Registries do not mark as not globally reachable
+  ([RFC 6890 section
+  2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2)), and MUST
+  NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`). An IPv6
+  address that carries an IPv4 address, being an IPv4-mapped,
+  IPv4-compatible, NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`) or 6to4
+  (`2002::/16`) address, is held to the same rule for the IPv4 address it
+  carries as well. The rule applies to an address written in the URI and
+  to every address a name in it resolves to. The Element resolves the name
+  itself, checks each address it gets, and connects to an address it
+  checked, never resolving the name a second time. Where no address
+  passes, the fetch fails as a refused address.
 - Redirects MUST NOT be followed on directory and card fetches, and a
   directory or card whose final address is not the address asked for MUST
   be rejected.
