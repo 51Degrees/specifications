@@ -244,7 +244,11 @@ makes the tag one of those parameters, saying of a Web Bot Auth signature
 that its "tag MUST be web-bot-auth". A member whose value is not an Inner
 List, such as `sig1=?1;tag="web-bot-auth"`, is not a signature input, so
 it carries no signature tagged `web-bot-auth`, whatever parameters it
-has. In the same way, section 4.2 of
+has. Section 2.3 of
+[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.3) defines
+the `tag` parameter as a String, so a member whose tag is written as the
+Token `tag=web-bot-auth` is not tagged `web-bot-auth`. In the same way,
+section 4.2 of
 [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.2) says the
 value of each `Signature` member "is a Byte Sequence containing the
 signature value for the message signature identified by the label", so a
