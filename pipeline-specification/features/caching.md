@@ -142,8 +142,8 @@ cannot hold a Flow Element to that, the Engine checks again each time it
 is about to use its cache, and does not use it where the check fails. A
 cache that stores a copy of the
 instance and gives each request a copy of its own keeps this rule, and
-need not be refused. These checks cover every supported way of building
-and configuring a Pipeline.
+need not be refused. A Pipeline MUST apply these checks however it is
+built or configured.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
