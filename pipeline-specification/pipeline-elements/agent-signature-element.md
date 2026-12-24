@@ -624,8 +624,11 @@ request is made rather than trusted:
   another.
 - A fetch MUST connect only to an address that the IANA IPv4 and IPv6
   Special-Purpose Address Registries do not mark as not globally reachable
-  ([RFC 6890 section
-  2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2)), and MUST
+  ([RFC 6890 sections
+  2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2) and
+  [2.2.3](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.3), with
+  globally reachable as [RFC 8190 section
+  2.1](https://www.rfc-editor.org/rfc/rfc8190#section-2.1) defines it), and MUST
   NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`). An IPv6
   address that carries an IPv4 address, being an IPv4-mapped,
   IPv4-compatible, NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`) or 6to4
