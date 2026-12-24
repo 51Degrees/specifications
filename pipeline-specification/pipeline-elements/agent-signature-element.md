@@ -691,7 +691,13 @@ The fetch itself:
   headers, so the response is accepted. Where `Signature-Input` can be read
   and carries the tag, but the `Signature` header or its member for that
   label cannot be read, the check does not pass, so the directory is
-  unavailable.
+  unavailable. Because a `Signature-Input` member that carries the tag but
+  is not an Inner List is not a signature, it is skipped, and the response
+  is accepted where no other member carries the tag. Where two or more
+  members carry the tag, only the first in header order is checked, and
+  that check alone decides. A `Signature` header with no `Signature-Input`
+  header carries no such headers, so the response is accepted and
+  `Signature` is not read.
 - Where the response carries a `Content-Digest` header with a `sha-256`
   member, the digest MUST be checked over the body whenever the header is
   there, whether or not the response carries a signature, and before any
