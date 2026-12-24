@@ -364,6 +364,55 @@ SetHeaders
 - check that headers are set correctly, where multiple attempts to set
   same header, for example
 
+### AgentSignature
+
+With a Device Detection Engine before the Agent Signature Element, and the
+Derived Property Element running the Human Confidence script after both:
+
+- check that a request with a desktop Chrome `User-Agent`, which Device
+  Detection reads as no crawler's, and a Web Bot Auth signature gives
+  `IsCrawler` true in the `device` Element Data and a `HumanConfidence` of
+  Low, for each of the outcomes Invalid, Unverified, Timeout and Verified
+- check that the same request with no signature headers leaves the `device`
+  Element Data as Device Detection wrote it, and the same
+  `HumanConfidence` as a Pipeline with no Agent Signature Element gives
+- check that a request with one of `Signature` and `Signature-Input` and
+  not the other, with signatures that carry another tag or none, or with a
+  `Signature-Agent` header alone, leaves `IsCrawler` as Device Detection
+  wrote it
+- check, with `Signature` holding a member `sig1`, that a `Signature-Input`
+  of `sig1=?1;tag="web-bot-auth"`, a bare item and not an Inner List,
+  leaves `IsCrawler` as Device Detection wrote it, that an Inner List with
+  `tag="web-bot-auth"` gives `IsCrawler` true, and that an Inner List
+  without the tag leaves it
+- check that a signature whose covered components name one identifier
+  twice, such as `"@authority"`, reports Invalid with reason `Malformed`,
+  and that the request still gives `IsCrawler` true
+- check that a signature whose covered components are all distinct, such
+  as `"host";x=1` to `"host";x=3000`, and whose base would hold more than
+  64 KB, reports Unverified with reason `BaseTooLarge` and still gives
+  `IsCrawler` true, while one with a base under the limit is checked as
+  before, and that a base of exactly 65,536 bytes is built and one of
+  65,537 is not
+- check, with a `Signature-Input` member `sig1` that is an Inner List with
+  `tag="web-bot-auth"`, that a `Signature` member `sig1` holding a Byte
+  Sequence gives `IsCrawler` true, and that `sig1=?1` and `sig1=abc`, which
+  are not Byte Sequences, leave `IsCrawler` as Device Detection wrote it
+- check that a request with a Web Bot Auth signature and an unreadable
+  `Signature-Agent` header gives `IsCrawler` true
+- check that, where forwarded Evidence is trusted, a signature under the
+  `query.` keys gives `IsCrawler` true
+- check that, in a Pipeline with no Device Detection Engine, the Element
+  adds no error or warning and reports its own Properties as it does with
+  one
+- check that, where Device Detection is added after the Element, building
+  the Pipeline writes one warning, and that, where it is added before, no
+  warning is written
+- in an implementation whose Engines can still process in a background
+  task, check that the Element sets `IsCrawler` after such a Device
+  Detection has finished, and sets nothing where that Device Detection
+  does not finish within its lazy loading timeout or fails
+
 ### JSONBuilder
 
 - check that the output is valid JSON

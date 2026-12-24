@@ -65,7 +65,10 @@ A Flow Element (sometimes shortened to just Element) is a black box which
 takes a Flow Data and performs some
 processing. This processing can read Evidence and/or Element Data instances
 that have been added by previous Elements. It MAY add an instance of its
-own Element Data, with values for its own Properties populated.
+own Element Data, with values for its own Properties populated. Where its
+specification says so, it MAY also write named Properties of an instance
+that a previous Element added, as
+[thread safety](features/thread-safety.md#element-data) describes.
 
 See [resource cleanup](features/resource-cleanup.md) for details on ensuring
 Flow Element resources are cleaned up correctly.
