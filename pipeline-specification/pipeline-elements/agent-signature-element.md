@@ -383,7 +383,11 @@ and MUST NOT stop the Pipeline.
    ago, and the signature would then pass the check at step 7 rather
    than failing it.
 6. The signature is missing `created`, `expires` or `keyid`. Status
-   **Invalid**, reason `MissingParameter`.
+   **Invalid**, reason `MissingParameter`. The `keyid`, `alg` and `nonce`
+   parameters are each read only where written as a String, as section 2.3
+   of [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.3)
+   defines them, and a value of another type is read as absent. So a
+   `keyid` written as a Token is missing here.
 7. `created` is later than now plus the clock skew, status **Invalid**,
    reason `NotYetValid`. `expires` is earlier than now minus the clock skew,
    status **Invalid**, reason `Expired`. Where a maximum lifetime is
@@ -534,6 +538,11 @@ strict form, such as one writing a space after a parameter semicolon.
   dictionary header, and the value is the strict serialisation of that
   member's value with its parameters. A member with no explicit value
   serialises as `?1`, which RFC 8941 defines as boolean true.
+  The `key` parameter is read only where written as a String, as section
+  2.1.2 of [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.1.2)
+  has it name the member. A component whose `key` is of another type names
+  no member, so it cannot be rebuilt, and a `signature-agent` component
+  with such a `key` names no `Signature-Agent` member.
 - The `sf`, `bs` and `tr` parameters ask for a header to be rewritten before
   it is signed, which this Element does not do, so a component carrying any
   of them cannot be rebuilt.
