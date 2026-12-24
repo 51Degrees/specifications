@@ -607,9 +607,10 @@ Requests MUST NOT queue behind a fetch. The behavior is:
   agent does not cause a fetch on every request.
 - An entry older than its lifetime is refreshed by starting a fresh fetch,
   while the copy already held answers the request that triggered the
-  refresh and every other request that arrives while the refresh runs.
-  This is what the protocol draft asks for, because a directory that fails
-  to resolve MUST NOT throw away a key already held. Where the refresh
+  refresh and every other request that arrives while the refresh runs,
+  for no longer than keys already held may answer, as the point below
+  sets. This is what the protocol draft asks for, because a directory that
+  fails to resolve MUST NOT throw away a key already held. Where the refresh
   succeeds and the key is gone, the next request reports `UnknownKey`.
 - Keys already held answer for at most one further cache lifetime whilst
   refreshes keep failing, and then answer no longer. Taking a directory
@@ -686,11 +687,18 @@ The fetch itself:
   response signed under some other tag says nothing about the directory and
   is accepted. The tag is a String. A response whose tag is the same text
   written as a Token is signed under another tag, and is accepted in the
-  same way.
+  same way. A `Signature-Input` header that cannot be read carries no such
+  headers, so the response is accepted. Where `Signature-Input` can be read
+  and carries the tag, but the `Signature` header or its member for that
+  label cannot be read, the check does not pass, so the directory is
+  unavailable.
 - Where the response carries a `Content-Digest` header with a `sha-256`
-  member, the digest MUST be checked over the body before the response
-  signature is checked. A digest the implementation cannot read is not
-  evidence against the response.
+  member, the digest MUST be checked over the body whenever the header is
+  there, whether or not the response carries a signature, and before any
+  response signature is checked. A digest that does not match makes the
+  directory unavailable. A digest the implementation cannot read is not
+  evidence against the response, so the response is accepted and its
+  signature, where it carries one, is still checked.
 
 ### The agent card and registries
 
@@ -761,6 +769,8 @@ Notes for implementers:
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
   3.3.4 specifies, not a DER encoding.
+- An RSA key whose modulus is shorter than 2,048 bits MUST count as a key
+  the implementation cannot read.
 - A key the implementation cannot read MUST count as a signature that did
   not check out, because a signature that cannot be checked has not been
   checked.
