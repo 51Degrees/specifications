@@ -668,7 +668,9 @@ The fetch itself:
   carrying no such headers MUST be accepted, because the directory draft
   only recommends them and agents signing today do not all send them. A
   response signed under some other tag says nothing about the directory and
-  is accepted.
+  is accepted. The tag is a String. A response whose tag is the same text
+  written as a Token is signed under another tag, and is accepted in the
+  same way.
 - Where the response carries a `Content-Digest` header with a `sha-256`
   member, the digest MUST be checked over the body before the response
   signature is checked. A digest the implementation cannot read is not
