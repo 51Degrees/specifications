@@ -209,6 +209,10 @@ lists a component twice has the message for headers that could not be read.
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
 
+An integration that can only set a header or a variable, such as a web server
+module, gives the text it uses for any Property with no value and writes the
+message to its log.
+
 ## Process
 
 Nearly every request carries no signature at all, so the Element MUST test
@@ -219,6 +223,11 @@ The steps below run in order and stop at the first failure. Each failure
 names the status and the reason code that the two mandatory Properties
 report. The Element MUST NOT throw for any header content, whatever a
 sender puts in the three headers, and MUST NOT stop the Pipeline.
+
+One of the three headers whose whole value is empty, once trimmed, is read as
+if it were not sent, because section 3.2 of
+[RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.2) gives an empty
+dictionary no header at all.
 
 1. Neither `header.signature` nor `header.signature-input` is present,
    nor, where forwarded Evidence is trusted, `query.signature` or
@@ -387,6 +396,12 @@ strict form, such as one writing a space after a parameter semicolon.
   [accepted Evidence](#accepted-evidence) keys is taken from that Evidence.
   The value is trimmed of surrounding space, and a header seen more than
   once is joined with `, `.
+- An empty line of a header seen more than once is joined like any other, as
+  section 5.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.2)
+  describes. A `Signature` or `Signature-Input` header with an empty line
+  beside one that is not empty then has a comma with nothing before or after
+  it, so it fails to parse, as section 4.2.2 of
+  [RFC 9651](https://www.rfc-editor.org/rfc/rfc9651#section-4.2.2) requires.
 - Any other header component MUST make the signature report Unverified
   with reason `ComponentUnavailable`, and MUST NOT be read from other
   Evidence or from `server.http-request`, because a header outside the
@@ -402,11 +417,17 @@ strict form, such as one writing a space after a parameter semicolon.
 - The `req` parameter names part of a related request, which only arises
   when signing a response, so a request component carrying it cannot be
   rebuilt.
-- `@authority` is built from the Host header as RFC 9421 section 2.2.3
+- `@authority` is built from `header.host` as RFC 9421 section 2.2.3
   describes, being the host lowercased with a port removed where the port is
   the default one for the scheme. A host written in square brackets, as an
   IPv6 address is, keeps its brackets and only a port after the closing
   bracket is removed.
+- `header.host` is the authority of the request target where the target is in
+  absolute form, such as `http://example.com/page`, and otherwise the Host
+  header. Section 3.2.2 of
+  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a
+  server ignore the Host header where the target has a host of its own, so a
+  Host header that differs from it is not a reason to refuse the request.
 - A Host header that starts with a colon names no host, which sections 4.2.1
   and 4.2.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1)
   do not allow. `@authority` and `@target-uri` cannot be rebuilt from it.
@@ -582,9 +603,11 @@ A card reaches the result in two ways:
    with, and only the card Properties are affected. When a signature
    of type `directory` or `jwks_uri` resolves to a key address that matches
    an indexed card, the card Properties are populated from that card.
-   Where a language runs a fetch only while a request waits on it, a registry
-   or card left unfinished past its time limit is started once more, by a
-   later request, before it counts as one that cannot be fetched.
+   Each registry and each card is a fetch of its own, with a fetch timeout of
+   its own, so a slow card does not stop the cards after it from being read.
+   Where a language runs a fetch only while a request waits on it, only the
+   time that requests have waited on a registry or card counts toward its
+   fetch timeout.
 
 A card that cannot be fetched MUST NOT change the signature status. The card
 Properties simply have no value.
