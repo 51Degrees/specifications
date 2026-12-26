@@ -623,6 +623,10 @@ count towards the fixed number.
 The agent cards a registry names have a count of their own, and a read of a
 registry ends with one warning that says how many of its cards could not be
 read, if any.
+Once the Element is disposed, a fetch that this stops, and any other fetch that
+fails, is logged at debug level only and does not count towards the fixed
+number. So is that closing warning, because a shutdown says nothing about an
+address.
 Where a language can't count across processes, it keeps the limit with 1,000
 places, and an address whose place is taken is logged at debug level.
 The `hmac-sha256` warning also stops at a fixed number of key ids and is at
