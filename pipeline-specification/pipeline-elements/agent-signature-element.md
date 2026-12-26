@@ -617,6 +617,9 @@ same way, once for each address up to a fixed number of addresses and at
 debug level after that. The address is written with every character that
 does not print, every backslash and every `'` escaped, and no more than 200
 characters of it.
+An address that the Element refuses to fetch, or that it starts no fetch for
+because too many are running, is logged at debug level only and does not
+count towards the fixed number.
 
 Notes for implementers:
 
