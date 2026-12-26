@@ -607,7 +607,8 @@ logged at warning level once for each key id rather than on every request.
 A key directory or an agent card that cannot be fetched is logged in the
 same way, once for each address up to a fixed number of addresses and at
 debug level after that. The address is written with every character that
-does not print escaped, and no more than 200 characters of it.
+does not print, every backslash and every `'` escaped, and no more than 200
+characters of it.
 
 Notes for implementers:
 
