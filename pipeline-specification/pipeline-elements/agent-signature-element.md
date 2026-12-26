@@ -193,7 +193,8 @@ never looks like an answer. Only `AgentSignature` and
 Property names MUST be matched without regard to case.
 
 Where a Property has no value it MUST carry a message saying why. The
-messages are:
+messages are these, and implementations MUST NOT add one. A signature that
+lists a component twice has the message for headers that could not be read.
 
 | **Situation**                                                          | **Message**                                                        |
 |------------------------------------------------------------------------|--------------------------------------------------------------------|
@@ -207,9 +208,6 @@ messages are:
 | Purpose, where the key directory was never read                         | The signature was not verified so the directory was not read        |
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
-
-Implementations MUST NOT add a message to this table. A signature that lists
-a component twice has the message for headers that could not be read.
 
 ## Process
 
@@ -520,6 +518,8 @@ The fetch itself:
   key. Each key carries `kty` and, depending on the key type, `kid`, `use`,
   `alg`, `crv`, `x`, `y`, `n` and `e`, and MAY carry `nbf` and `exp`. The
   top level `purpose` and `signature_agent` fields are kept.
+- A key directory or an agent card MUST NOT be read where its JSON nests
+  objects and arrays more than 64 levels deep, counting the outermost one.
 - `nbf` and `exp` are Unix seconds. A value above 100,000,000,000 is a time
   more than a thousand years away, so implementations MUST read such a value
   as milliseconds, divide it by 1,000 and log the fact at debug level. At
@@ -541,8 +541,6 @@ The fetch itself:
   member, the digest MUST be checked over the body before the response
   signature is checked. A digest the implementation cannot read is not
   evidence against the response.
-- A key directory or an agent card MUST NOT be read where its JSON nests
-  objects and arrays more than 64 levels deep, counting the outermost one.
 
 ### The agent card and registries
 
@@ -609,16 +607,16 @@ logged at warning level once for each key id rather than on every request.
 
 Notes for implementers:
 
-- RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
-  RFC 9421 section 3.3.1 specifies.
-- ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
-  3.3.4 specifies, not a DER encoding.
 - The names in `kty` and `crv` are case-sensitive, as section 4.1 of
   [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and section
   6.2.1.1 of [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1.1)
   say, and an `OKP` or `EC` key with no `crv` cannot be read.
 - The `n` of an `RSA` key has no zero byte in front, as section 6.3.1.1 of
   RFC 7518 requires. A key that has one cannot be read.
+- RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
+  RFC 9421 section 3.3.1 specifies.
+- ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
+  3.3.4 specifies, not a DER encoding.
 - A key the implementation cannot read MUST count as a signature that did
   not check out, because a signature that cannot be checked has not been
   checked.
