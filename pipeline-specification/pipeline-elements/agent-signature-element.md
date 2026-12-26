@@ -613,8 +613,8 @@ draft forbids shared secrets for signing requests, and a request that
 arrives signed that way points at a misconfigured agent, so it SHOULD be
 logged at warning level once for each key id rather than on every request.
 A key directory or an agent card that cannot be fetched is logged in the
-same way, once for each address up to a fixed number of addresses and at
-debug level after that. The address is written with every character that
+same way, once for each address and kind of document, up to a fixed number,
+and at debug level after that. The address is written with every character that
 does not print, every backslash and every `'` escaped, and no more than 200
 characters of it.
 An address that the Element refuses to fetch, or that it starts no fetch for
@@ -624,7 +624,8 @@ The `hmac-sha256` warning also stops at a fixed number of key ids and is at
 debug level after that, and the key id is escaped and cut like the address.
 Every such count starts again after 60 minutes, for the addresses, the key
 ids and, where a first `Timeout` is logged once for each directory, the
-directories. What still fails after that is a warning again.
+directories. What still fails after that is a warning again. The time is
+measured on a clock that is never set back.
 
 Notes for implementers:
 
