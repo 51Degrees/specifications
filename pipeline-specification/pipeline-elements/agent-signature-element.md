@@ -604,6 +604,10 @@ other name, `hmac-sha256` included, reports Unverified with reason
 draft forbids shared secrets for signing requests, and a request that
 arrives signed that way points at a misconfigured agent, so it SHOULD be
 logged at warning level once for each key id rather than on every request.
+A key directory or an agent card that cannot be fetched is logged in the
+same way, once for each address up to a fixed number of addresses and at
+debug level after that. The address is written with every character that
+does not print escaped, and no more than 200 characters of it.
 
 Notes for implementers:
 
