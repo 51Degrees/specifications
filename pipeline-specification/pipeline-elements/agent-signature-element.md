@@ -320,8 +320,8 @@ joined onto the member as text, so a member ending in `?` or `#` would
 otherwise turn the well known path into a query or a fragment and let the
 sender choose the whole address fetched.
 
-A member of any type MUST be a URI as
-[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) defines it. A member
+A member naming an address to fetch MUST be a URI as
+[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) defines it. An address
 holding a character that RFC 3986 does not allow, or a `%` with no two
 hexadecimal digits after it, makes the header unreadable, which reports
 `Malformed`. So does a host other than these two:
