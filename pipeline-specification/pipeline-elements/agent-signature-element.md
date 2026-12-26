@@ -620,10 +620,11 @@ characters of it.
 An address that the Element refuses to fetch, or that it starts no fetch for
 because too many are running, is logged at debug level only and does not
 count towards the fixed number.
-The addresses already warned about are forgotten every 60 minutes, so an
-address that still fails after that is a warning again.
 The `hmac-sha256` warning also stops at a fixed number of key ids and is at
 debug level after that, and the key id is escaped and cut like the address.
+Every such count starts again after 60 minutes, for the addresses, the key
+ids and, where a first `Timeout` is logged once for each directory, the
+directories. What still fails after that is a warning again.
 
 Notes for implementers:
 
