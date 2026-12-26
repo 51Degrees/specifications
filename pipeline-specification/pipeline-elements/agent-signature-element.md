@@ -208,6 +208,9 @@ messages are:
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
 
+Implementations MUST NOT add a message to this table. A signature that lists
+a component twice has the message for headers that could not be read.
+
 ## Process
 
 Nearly every request carries no signature at all, so the Element MUST test
@@ -319,6 +322,16 @@ joined onto the member as text, so a member ending in `?` or `#` would
 otherwise turn the well known path into a query or a fragment and let the
 sender choose the whole address fetched.
 
+A member of any type MUST be a URI as
+[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) defines it. A member
+holding a character that RFC 3986 does not allow, or a `%` with no two
+hexadecimal digits after it, makes the header unreadable, which reports
+`Malformed`. So does a host other than these two:
+
+- A name, being one or more labels of ASCII letters, digits, hyphens and
+  underscores with a single dot between labels. The name MAY end in a dot.
+- An IPv6 address in square brackets, with no zone identifier.
+
 The scheme MUST be `https`, and the sole exception is a `data:` URI of type
 `directory`. The protocol draft permits `http`, and this Element does not,
 because a key fetched over plain HTTP proves nothing about who sent it. A
@@ -397,6 +410,10 @@ strict form, such as one writing a space after a parameter semicolon.
   the value is trimmed, being space and tab only, as section 5.6.3 of
   [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) defines
   it.
+- A component whose value holds a character outside ASCII cannot be rebuilt,
+  because the base is ASCII text. The signature reports Unverified with
+  reason `ComponentUnavailable`, and the character MUST NOT be replaced by
+  another.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
@@ -524,6 +541,8 @@ The fetch itself:
   member, the digest MUST be checked over the body before the response
   signature is checked. A digest the implementation cannot read is not
   evidence against the response.
+- A key directory or an agent card MUST NOT be read where its JSON nests
+  objects and arrays more than 64 levels deep, counting the outermost one.
 
 ### The agent card and registries
 
@@ -594,6 +613,12 @@ Notes for implementers:
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
   3.3.4 specifies, not a DER encoding.
+- The names in `kty` and `crv` are case-sensitive, as section 4.1 of
+  [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and section
+  6.2.1.1 of [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1.1)
+  say, and an `OKP` or `EC` key with no `crv` cannot be read.
+- The `n` of an `RSA` key has no zero byte in front, as section 6.3.1.1 of
+  RFC 7518 requires. A key that has one cannot be read.
 - A key the implementation cannot read MUST count as a signature that did
   not check out, because a signature that cannot be checked has not been
   checked.
