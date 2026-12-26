@@ -327,7 +327,10 @@ hexadecimal digits after it, makes the header unreadable, which reports
 `Malformed`. So does a host other than these two:
 
 - A name, being one or more labels of ASCII letters, digits, hyphens and
-  underscores with a single dot between labels. The name MAY end in a dot.
+  underscores with a single dot between labels. Each label starts with a
+  letter or a digit, as section 2.1 of
+  [RFC 1123](https://www.rfc-editor.org/rfc/rfc1123#section-2.1) has it, and
+  is no longer than 63 characters. The name MAY end in a dot.
 - An IPv6 address in square brackets, with no zone identifier.
 
 The scheme MUST be `https`, and the sole exception is a `data:` URI of type
