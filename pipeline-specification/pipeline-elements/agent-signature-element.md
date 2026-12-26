@@ -620,6 +620,9 @@ characters of it.
 An address that the Element refuses to fetch, or that it starts no fetch for
 because too many are running, is logged at debug level only and does not
 count towards the fixed number.
+The agent cards a registry names have a count of their own, and a read of a
+registry ends with one warning that says how many of its cards could not be
+read, if any.
 The `hmac-sha256` warning also stops at a fixed number of key ids and is at
 debug level after that, and the key id is escaped and cut like the address.
 Every such count starts again after 60 minutes, for the addresses, the key
