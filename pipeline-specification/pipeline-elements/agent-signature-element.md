@@ -393,7 +393,10 @@ strict form, such as one writing a space after a parameter semicolon.
   the default one for the scheme. A host written in square brackets, as an
   IPv6 address is, keeps its brackets and only a port after the closing
   bracket is removed.
-- `@scheme` is the value of `header.protocol` lowercased.
+- `@scheme` is the value of `header.protocol` lowercased. White space around
+  the value is trimmed, being space and tab only, as section 5.6.3 of
+  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) defines
+  it.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
