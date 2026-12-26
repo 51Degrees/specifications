@@ -407,6 +407,9 @@ strict form, such as one writing a space after a parameter semicolon.
   the default one for the scheme. A host written in square brackets, as an
   IPv6 address is, keeps its brackets and only a port after the closing
   bracket is removed.
+- A Host header that starts with a colon names no host, which sections 4.2.1
+  and 4.2.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1)
+  do not allow. `@authority` and `@target-uri` cannot be rebuilt from it.
 - `@scheme` is the value of `header.protocol` lowercased. White space around
   the value is trimmed, being space and tab only, as section 5.6.3 of
   [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) defines
@@ -527,6 +530,8 @@ The fetch itself:
   more than a thousand years away, so implementations MUST read such a value
   as milliseconds, divide it by 1,000 and log the fact at debug level. At
   least one published directory serves milliseconds.
+- In the signature over a directory response, a header component that carries
+  the `key` parameter cannot be rebuilt, so the directory is unavailable.
 - The `keyid` from the signature is matched first against the thumbprint
   worked out from each key, and then against the `kid` that the directory
   gives each key. The protocol draft says `keyid` carries the thumbprint,
