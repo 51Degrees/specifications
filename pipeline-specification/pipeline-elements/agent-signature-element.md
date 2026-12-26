@@ -582,6 +582,9 @@ A card reaches the result in two ways:
    with, and only the card Properties are affected. When a signature
    of type `directory` or `jwks_uri` resolves to a key address that matches
    an indexed card, the card Properties are populated from that card.
+   Where a language runs a fetch only while a request waits on it, a registry
+   or card left unfinished past its time limit is started once more, by a
+   later request, before it counts as one that cannot be fetched.
 
 A card that cannot be fetched MUST NOT change the signature status. The card
 Properties simply have no value.
