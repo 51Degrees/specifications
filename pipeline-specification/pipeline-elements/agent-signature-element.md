@@ -193,7 +193,8 @@ never looks like an answer. Only `AgentSignature` and
 Property names MUST be matched without regard to case.
 
 Where a Property has no value it MUST carry a message saying why. The
-messages are:
+messages are these, and implementations MUST NOT add one. A signature that
+lists a component twice has the message for headers that could not be read.
 
 | **Situation**                                                          | **Message**                                                        |
 |------------------------------------------------------------------------|--------------------------------------------------------------------|
@@ -319,6 +320,19 @@ joined onto the member as text, so a member ending in `?` or `#` would
 otherwise turn the well known path into a query or a fragment and let the
 sender choose the whole address fetched.
 
+A member naming an address to fetch MUST be a URI as
+[RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) defines it. An address
+holding a character that RFC 3986 does not allow, or a `%` with no two
+hexadecimal digits after it, makes the header unreadable, which reports
+`Malformed`. So does a host other than these two:
+
+- A name, being one or more labels of ASCII letters, digits, hyphens and
+  underscores with a single dot between labels. Each label starts with a
+  letter or a digit, as section 2.1 of
+  [RFC 1123](https://www.rfc-editor.org/rfc/rfc1123#section-2.1) has it, and
+  is no longer than 63 characters. The name MAY end in a dot.
+- An IPv6 address in square brackets, with no zone identifier.
+
 The scheme MUST be `https`, and the sole exception is a `data:` URI of type
 `directory`. The protocol draft permits `http`, and this Element does not,
 because a key fetched over plain HTTP proves nothing about who sent it. A
@@ -393,7 +407,17 @@ strict form, such as one writing a space after a parameter semicolon.
   the default one for the scheme. A host written in square brackets, as an
   IPv6 address is, keeps its brackets and only a port after the closing
   bracket is removed.
-- `@scheme` is the value of `header.protocol` lowercased.
+- A Host header that starts with a colon names no host, which sections 4.2.1
+  and 4.2.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1)
+  do not allow. `@authority` and `@target-uri` cannot be rebuilt from it.
+- `@scheme` is the value of `header.protocol` lowercased. White space around
+  the value is trimmed, being space and tab only, as section 5.6.3 of
+  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) defines
+  it.
+- A component whose value holds a character outside ASCII cannot be rebuilt,
+  because the base is ASCII text. The signature reports Unverified with
+  reason `ComponentUnavailable`, and the character MUST NOT be replaced by
+  another.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
@@ -500,10 +524,14 @@ The fetch itself:
   key. Each key carries `kty` and, depending on the key type, `kid`, `use`,
   `alg`, `crv`, `x`, `y`, `n` and `e`, and MAY carry `nbf` and `exp`. The
   top level `purpose` and `signature_agent` fields are kept.
+- A key directory or an agent card MUST NOT be read where its JSON nests
+  objects and arrays more than 64 levels deep, counting the outermost one.
 - `nbf` and `exp` are Unix seconds. A value above 100,000,000,000 is a time
   more than a thousand years away, so implementations MUST read such a value
   as milliseconds, divide it by 1,000 and log the fact at debug level. At
   least one published directory serves milliseconds.
+- In the signature over a directory response, a header component that carries
+  the `key` parameter cannot be rebuilt, so the directory is unavailable.
 - The `keyid` from the signature is matched first against the thumbprint
   worked out from each key, and then against the `kid` that the directory
   gives each key. The protocol draft says `keyid` carries the thumbprint,
@@ -584,9 +612,20 @@ other name, `hmac-sha256` included, reports Unverified with reason
 draft forbids shared secrets for signing requests, and a request that
 arrives signed that way points at a misconfigured agent, so it SHOULD be
 logged at warning level once for each key id rather than on every request.
+A key directory or an agent card that cannot be fetched is logged in the
+same way, once for each address up to a fixed number of addresses and at
+debug level after that. The address is written with every character that
+does not print, every backslash and every `'` escaped, and no more than 200
+characters of it.
 
 Notes for implementers:
 
+- The names in `kty` and `crv` are case-sensitive, as section 4.1 of
+  [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and section
+  6.2.1.1 of [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1.1)
+  say, and an `OKP` or `EC` key with no `crv` cannot be read.
+- The `n` of an `RSA` key has no zero byte in front, as section 6.3.1.1 of
+  RFC 7518 requires. A key that has one cannot be read.
 - RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
