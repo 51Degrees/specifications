@@ -209,10 +209,6 @@ lists a component twice has the message for headers that could not be read.
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
 
-An integration that can only set a header or a variable, such as a web server
-module, gives the text it uses for any Property with no value and writes the
-message to its log.
-
 ## Process
 
 Nearly every request carries no signature at all, so the Element MUST test
