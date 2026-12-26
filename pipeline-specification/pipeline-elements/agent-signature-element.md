@@ -195,6 +195,9 @@ Property names MUST be matched without regard to case.
 Where a Property has no value it MUST carry a message saying why. The
 messages are these, and implementations MUST NOT add one. A signature that
 lists a component twice has the message for headers that could not be read.
+The integrations built on C only, being NGINX, Varnish, and HAProxy, give
+their usual text for a Property with no value and write the message to the
+log.
 
 | **Situation**                                                          | **Message**                                                        |
 |------------------------------------------------------------------------|--------------------------------------------------------------------|
