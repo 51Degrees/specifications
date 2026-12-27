@@ -457,7 +457,10 @@ strict form, such as one writing a space after a parameter semicolon.
   as each one is. One that cannot be rebuilt ends the check there with reason
   `ComponentUnavailable`. Where a component takes the base past the limit, the
   check ends with status Unverified and reason `BaseTooLarge`, and the
-  components after it are not read.
+  components after it are not read. The signature params line is part of the
+  base and counts too, also where the signature covers no component. The same
+  limit holds for the signature on a directory response. A longer one did not
+  check out, so the fetch failed.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
