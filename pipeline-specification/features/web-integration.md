@@ -323,6 +323,10 @@ and it asks with the ETag it kept. With no ETag it has
 nothing to revalidate with, so its next request gets a full response, built
 once processing works again, rather than a 304 that keeps the faulty one.
 
+The same headers are sent when the request carried a value whose key the
+Pipeline accepts by the time the headers are set but which is not in the
+Evidence, and when a Flow Element does not yet know which Evidence it accepts.
+
 The ETag depends on the Evidence alone, so a request whose 'If-None-Match'
 header matches the ETag gets the same status code when processing would record
 errors as at any other time. As
@@ -330,7 +334,10 @@ errors as at any other time. As
 requires, the answer is a 304 status code (Not Modified) to a GET or HEAD
 request and a 412 status code (Precondition Failed) to any other method, such
 as a POST to the JSON endpoint. So a browser that holds a good response to a
-GET request keeps it through an outage.
+GET request keeps it through an outage. The exception is while a Flow Element
+does not yet know which Evidence it accepts, because the ETag cannot be
+calculated then, so no 'If-None-Match' header matches and the request is
+processed.
 
 A 304 response has no content, and MUST carry each of the Cache-Control, Vary
 and ETag headers, and the Content-Location, Date and Expires headers, that a 200
