@@ -618,6 +618,17 @@ A card reaches the result in two ways:
    Where a language runs a fetch only while a request waits on it, only the
    time that requests have waited on a registry or card counts toward its
    fetch timeout.
+   With a wait budget of 0 no request waits there, so part of the time
+   between two requests counts instead.
+
+   A card is used as soon as it has been read. Where a language reads the
+   registries in the background, a request waits for its card only within the
+   first fetch timeout of the read, and never past its own wait budget. Where
+   two cards have the same `jwks_uri`, the first one read is used, in the
+   order of the registries and their lines. The whole read ends after one
+   hour, or where a fetch is still running after its time limit, and the
+   cards that are left are logged. The read MUST NOT take any of the places
+   that the Element has for key directory fetches.
 
 A card that cannot be fetched MUST NOT change the signature status. The card
 Properties simply have no value.
