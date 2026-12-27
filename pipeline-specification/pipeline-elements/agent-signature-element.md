@@ -280,7 +280,6 @@ dictionary no header at all.
 10. A covered component cannot be rebuilt from the accepted Evidence, see
     [rebuilding the signature base](#rebuilding-the-signature-base). Status
     **Unverified**, reason `ComponentUnavailable`.
-    Where the base would be too long, the reason is `BaseTooLarge`.
 11. The key directory is resolved through the cache, see
     [obtaining the key](#obtaining-the-key).
     - The fetch has not finished when the wait budget runs out. Status
@@ -423,19 +422,12 @@ strict form, such as one writing a space after a parameter semicolon.
   the default one for the scheme. A host written in square brackets, as an
   IPv6 address is, keeps its brackets and only a port after the closing
   bracket is removed.
-- `header.host` is the authority of the request target where the target is in
-  absolute form, such as `http://example.com/page`, and otherwise the Host
-  header. Section 3.2.2 of
-  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a
-  server ignore the Host header where the target has a host of its own, so a
-  Host header that differs from it is not a reason to refuse the request.
-  The user part of such a target, as in `http://user@example.com/`, is left out
-  of `header.host`, as section 3.2 of
-  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) has a client
-  leave it out of the Host header.
-- Over HTTP/2, `header.host` is the `:authority` field, and the Host header
-  only where there is no such field, as section 8.3.1 of
-  [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113#section-8.3.1) says.
+- `header.host` is the authority of the request as section 3.2.2 of
+  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) and section
+  8.3.1 of [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113#section-8.3.1)
+  define it, being the host and port of the request target, or the `:authority`
+  field over HTTP/2, and the Host header where there is neither. The user part
+  of a target, as in `http://user@example.com/`, is left out.
 - An empty port, as in `example.com:`, is left out of `@authority` and
   `@target-uri`, as the default port of the scheme is. Section 6.2.3 of
   [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.3) and section
@@ -444,28 +436,37 @@ strict form, such as one writing a space after a parameter semicolon.
 - A Host header that starts with a colon names no host, which sections 4.2.1
   and 4.2.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1)
   do not allow. `@authority` and `@target-uri` cannot be rebuilt from it.
-- `@scheme` is the value of `header.protocol` lowercased. White space around
-  the value is trimmed, being space and tab only, as section 5.6.3 of
-  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) defines
-  it.
+- `@scheme` is the scheme of the connection the request arrived on, lowercased.
+  Where the request target is in absolute form, such as
+  `https://example.com/page`, the scheme written in it does not change this,
+  because section 7.4 of
+  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-7.4) ties `https`
+  to a secured connection. White space around the value, being space and tab
+  only, is trimmed.
+- `X-Origin-Proto` and `X-Forwarded-Proto` count for `@scheme` only where
+  [forwarded Evidence is trusted](#trusting-forwarded-evidence). They describe
+  an earlier connection, which section 3.3 of
+  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.3) lets a server
+  use where its gateway is trusted, and the Element cannot tell that without
+  the option. The scheme in `@target-uri` and the default port of `@authority`
+  are the same scheme. `header.protocol` itself, and what every other Flow
+  Element reads from it, does not change.
 - A component whose value holds a character outside ASCII cannot be rebuilt,
   because the base is ASCII text. The signature reports Unverified with
   reason `ComponentUnavailable`, and the character MUST NOT be replaced by
   another.
-- The signature base MUST NOT be longer than 65,536 bytes. Components are
-  rebuilt in the order the signature lists them, and the length is added up
-  as each one is. One that cannot be rebuilt ends the check there with reason
-  `ComponentUnavailable`. Where a component takes the base past the limit, the
-  check ends with status Unverified and reason `BaseTooLarge`, and the
-  components after it are not read. The signature params line is part of the
-  base and counts too, also where the signature covers no component. The same
-  limit holds for the signature on a directory response. A longer one did not
-  check out, so the fetch failed.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
   present with an empty value the component is `?` alone, as RFC 9421
-  section 2.2.7 requires. `@target-uri` is assembled from the scheme, the
+  section 2.2.7 requires. For `OPTIONS *` and `CONNECT`, whose target has no
+  path, `@path` is `/`. Section 2.2.6 of
+  [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.6) says "an
+  empty path string is normalized as a single slash (/) character". It refers
+  to section 4.2.3 of
+  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3), which says
+  so for a path "not being used as the target of an OPTIONS request", so `/`
+  for `OPTIONS *` is a choice made here. `@target-uri` is assembled from the scheme, the
   authority, the path and the query. These four Evidence keys are defined
   in [web integration](../features/web-integration.md#populating-evidence),
   and the values are the request line byte for byte, because one changed
@@ -569,6 +570,14 @@ The fetch itself:
   key. Each key carries `kty` and, depending on the key type, `kid`, `use`,
   `alg`, `crv`, `x`, `y`, `n` and `e`, and MAY carry `nbf` and `exp`. The
   top level `purpose` and `signature_agent` fields are kept.
+- A host name can have more than one address, and the drafts leave open which
+  to use. The Element's own client tries those it may connect to one after
+  another, in the order the resolver gives them, or IPv4 first where the
+  language looks each family up on its own. Each has an equal share of the
+  fetch time left among the addresses still to try, in which to take the
+  connection, and the last has all of it. TLS and the response use the time
+  that is left and are not part of a share. The whole fetch still ends at the
+  fetch timeout, and there is no option for the share.
 - A key directory or an agent card MUST NOT be read where its JSON nests
   objects and arrays more than 64 levels deep, counting the outermost one.
 - `nbf` and `exp` are Unix seconds. A value above 100,000,000,000 is a time
@@ -618,13 +627,11 @@ A card reaches the result in two ways:
    same address checks as every other fetched address, because although
    the registry's own address is configured by the operator, the lines
    are whatever the registry served, and a line that fails the checks is
-   dropped. Each card is fetched once and indexed by its `jwks_uri`. The
-   registries are read once for the life of the process, so a registry or
-   card that cannot be fetched at that read, for any reason, is not
-   retried until the process restarts. Implementations MUST document this
-   to users, because unlike a key directory fetch, which is retried and
-   recovers on its own, a failure here persists after the fault is dealt
-   with, and only the card Properties are affected. When a signature
+   dropped. Each card is indexed by its `jwks_uri`.
+   The registry draft does not say how long a registry or a card may be kept,
+   so this page does. Each is held in a cache that drops it one hour after it
+   was fetched, and it is fetched again when it is next needed. Only the card
+   Properties are affected. When a signature
    of type `directory` or `jwks_uri` resolves to a key address that matches
    an indexed card, the card Properties are populated from that card.
    Each registry and each card is a fetch of its own, with a fetch timeout of
@@ -638,9 +645,9 @@ A card reaches the result in two ways:
    A card is used as soon as it has been read. Where a language reads the
    registries in the background, a request waits for its card only within the
    first fetch timeout of the read, and never past its own wait budget. Where
-   two cards have the same `jwks_uri`, the first one read is used, in the
-   order of the registries and their lines. A read in the background ends
-   after one hour, or where a fetch is still running after its time limit, and
+   two cards have the same `jwks_uri`, which the draft does not cover, the
+   first one is used, in the order of the registries and their lines. A read
+   in the background ends after one hour, or where a fetch is still running after its time limit, and
    the cards that are left are logged. The read MUST NOT take any of the places
    that the Element has for key directory fetches.
 
@@ -699,15 +706,12 @@ measured on a clock that is never set back.
 
 Notes for implementers:
 
-- The names in `kty` and `crv` are case-sensitive, as section 4.1 of
-  [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and section
-  6.2.1.1 of [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1.1)
-  say, and an `OKP` or `EC` key with no `crv` cannot be read.
-- The `n` of an `RSA` key has no zero byte in front, as section 6.3.1.1 of
-  RFC 7518 requires. A key that has one cannot be read.
-- The `x` and `y` of an `EC` key on `P-256` are 32 bytes each once decoded, with
-  any zero bytes in front kept, as sections 6.2.1.2 and 6.2.1.3 of RFC 7518 say.
-  A key where either has another length cannot be read.
+- A key that does not have the form that section 4.1 of
+  [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and sections
+  6.2.1 and 6.3.1 of
+  [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1) give it
+  cannot be read. That holds for the case of `kty` and `crv`, a missing `crv`,
+  the length of `x` and `y`, and a zero byte in front of `n`.
 - RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
@@ -740,7 +744,6 @@ Notes for implementers:
 | InlineDirectory      | Unverified | The agent carried its key set inline in a `data:` URI and the Element is not configured to accept that. |
 | UnboundSignature     | Invalid    | The signature covered neither `@authority` nor `@target-uri`, so nothing ties it to this request and one captured elsewhere could be replayed here. |
 | ComponentUnavailable | Unverified | The signature covered part of the request that the Element does not read, or that the Evidence the Pipeline holds cannot rebuild. |
-| BaseTooLarge         | Unverified | The text the signature covers would be longer than 65,536 bytes.                                       |
 | DirectoryPending     | Timeout    | The key directory was still being fetched when the wait budget ran out.                                |
 | DirectoryUnavailable | Unverified | The key directory could not be fetched or could not be read.                                           |
 | UnknownKey           | Invalid    | The key directory was read and holds no key with the key id the signature names, which is evidence that the key was withdrawn. |

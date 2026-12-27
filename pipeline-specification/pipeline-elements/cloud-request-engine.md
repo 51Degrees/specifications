@@ -402,12 +402,14 @@ server is sent no more than usage sharing could send it, with the one
 exception for `id.email` and `id.salt` below. That Evidence is
 every key for which the usage sharing filter function returns false whatever
 the configuration and even when all Evidence is shared, as
-[Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
+[What is never shared](usage-sharing-element.md#what-is-never-shared) lists it. The
 same rules apply here, with keys compared without regard to case, and they
 apply whether or not the Pipeline has a Usage Sharing Element. The Engine MUST
 therefore leave out of the request:
 
 - `header.cookie`, the Cookie header of the request.
+- `header.authorization` and `header.proxy-authorization`.
+- The query string of `header.referer`. The rest of its value is sent.
 - Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
@@ -427,7 +429,7 @@ therefore leave out of the request:
 These rules are applied to the Evidence keys before their prefixes are
 removed. The rules of the Usage Sharing Element that depend on its
 configuration, such as its header block list, do not apply to the request.
-Apart from the keys above, every header other than Cookie, and every cookie
+Apart from the keys above, every other header, and every cookie
 whose name starts with `51D_`, is still sent when the `evidencekeys` request
 does not list it.
 

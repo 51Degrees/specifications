@@ -122,7 +122,10 @@ and the Evidence names they would be associated with.
 - Where there is an HTTP session object, data stored in the session. Key is `session.[value name]`
 - Public client IP. Key is `server.client-ip`
 - Request protocol. Can come from the request itself or headers such as
-  `X-Origin-Proto` or `X-Forwarded-Proto`. Key is `header.protocol`
+  `X-Origin-Proto` or `X-Forwarded-Proto`. Key is `header.protocol`. The Agent
+  Signature Element has
+  [a rule of its own](../pipeline-elements/agent-signature-element.md#rebuilding-the-signature-base)
+  for those headers
 - Request method. Key is `server.request-method`
 - Request path. Key is `server.request-path`
 - Request query string, whole and undecoded. Key is `server.request-query`
