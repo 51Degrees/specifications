@@ -125,14 +125,15 @@ and `server.request-path` as `query.request-path`. The trust forwarded
 Evidence option, which is off unless set, lets the Element check a
 signature that reached a service this way.
 
-With the option on, a request whose Evidence holds `query.signature` or
-`query.signature-input` is read wholly from the `query.` keys. Each of
+With the option on, a request whose Evidence holds a `query.signature` or
+`query.signature-input` that is not empty is read wholly from the `query.`
+keys. A value of only spaces and tabs is empty here too. Each of
 the eight keys this page names under `header.` or `server.` is read under
 `query.` with the same name, so `header.host` becomes `query.host` and
 `server.request-method` becomes `query.request-method`. A signature that
 covers a header which is not one of the eight names reports Unverified
 with reason `ComponentUnavailable`, as it does with the option off. A
-request whose Evidence holds neither key is read from
+request where both keys are missing or empty is read from
 the `header.` and `server.` keys as the rest of this page describes. The
 two prefixes MUST NOT be mixed in one signature, because the `query.` keys
 describe the request that reached the Pipeline which forwarded them and

@@ -98,9 +98,9 @@ with these named parts, and the web integration adds it on every request.
 - method
 - path
 
-An implementation MAY add the query string, whole and undecoded. The method,
-path, and query string are then there together, and only when the integration
-can give all three as they were sent.
+An implementation MAY add the query string, whole and undecoded. Where the
+integration cannot give the path as it was sent, the value MAY have the method
+and the query string without it.
 
 The [Usage Sharing Element](../pipeline-elements/usage-sharing-element.md#accepted-evidence)
 accepts no Evidence, and reads the request from this value instead, so that it
@@ -144,7 +144,11 @@ query string, so that an absent key always means the integration does
 not supply the request line rather than that the request had no query.
 Where the request target is a full address, such as
 `http://example.com/page?a=1`, the path and the query string are the parts of
-it after the host, and the path is `/` when it has none.
+it after the host. When it has no path, `server.request-path` is empty or `/`,
+and the Agent Signature Element reads an empty one as `/`.
+An `http` or `https` request target that names no host, such as `http:/page`,
+gives no `header.host` or an empty one, and its path is what follows the
+scheme. The integration decides this from the request target as it was sent.
 A web integration that populates Evidence through the Pipeline's
 [accepted Evidence](advertize-accepted-evidence.md) feature only adds
 these values when an element in the Pipeline asks for them, so a
