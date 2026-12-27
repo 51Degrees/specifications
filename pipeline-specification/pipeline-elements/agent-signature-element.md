@@ -427,6 +427,14 @@ strict form, such as one writing a space after a parameter semicolon.
   [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a
   server ignore the Host header where the target has a host of its own, so a
   Host header that differs from it is not a reason to refuse the request.
+- Over HTTP/2, `header.host` is the `:authority` field, and the Host header
+  only where there is no such field, as section 8.3.1 of
+  [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113#section-8.3.1) says.
+- An empty port, as in `example.com:`, is left out of `@authority` and
+  `@target-uri`, as the default port of the scheme is. Section 6.2.3 of
+  [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.3) and section
+  4.2.3 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3)
+  give both the same normal form. `header.host` keeps what was sent.
 - A Host header that starts with a colon names no host, which sections 4.2.1
   and 4.2.2 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1)
   do not allow. `@authority` and `@target-uri` cannot be rebuilt from it.
@@ -446,7 +454,9 @@ strict form, such as one writing a space after a parameter semicolon.
   authority, the path and the query. These four Evidence keys are defined
   in [web integration](../features/web-integration.md#populating-evidence),
   and the values are the request line byte for byte, because one changed
-  byte makes a valid signature read as invalid. Where a covered component
+  byte makes a valid signature read as invalid. Where the Evidence does not
+  have all three `server.request-` keys, an implementation MAY take the three
+  from `server.http-request`, if that has them all. Where a covered component
   names an Evidence key the request does not carry, the signature reports
   Unverified with reason `ComponentUnavailable`, which is also the answer
   in an implementation whose web integration does not yet supply the

@@ -98,11 +98,19 @@ with these named parts, and the web integration adds it on every request.
 - method
 - path
 
+An implementation MAY add the query string, whole and undecoded. The method,
+path, and query string are then there together, and only when the integration
+can give all three as they were sent.
+
 The [Usage Sharing Element](../pipeline-elements/usage-sharing-element.md#accepted-evidence)
 accepts no Evidence, and reads the request from this value instead, so that it
-can share headers no other Flow Element accepts. No Flow Element accepts
-`server.http-request`, so it never takes part in a cache key, the ETag or the
-Vary header.
+can share headers no other Flow Element accepts. The
+[Agent Signature Element](../pipeline-elements/agent-signature-element.md) MAY
+take the method, path, and query string from it when the Evidence does not
+have all three. No Flow Element accepts
+`server.http-request`, so the value as a whole never takes part in a cache
+key, the ETag or the Vary header. Where the Agent Signature Element takes the
+request line from it, the ETag covers those three values.
 
 In any case, the list below illustrates the type of data that can be used
 and the Evidence names they would be associated with.
@@ -134,6 +142,9 @@ integration that supplies these keys MUST supply all three on every
 request, with `server.request-query` empty when the request has no
 query string, so that an absent key always means the integration does
 not supply the request line rather than that the request had no query.
+Where the request target is a full address, such as
+`http://example.com/page?a=1`, the path and the query string are the parts of
+it after the host, and the path is `/` when it has none.
 A web integration that populates Evidence through the Pipeline's
 [accepted Evidence](advertize-accepted-evidence.md) feature only adds
 these values when an element in the Pipeline asks for them, so a
