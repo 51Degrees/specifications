@@ -398,8 +398,9 @@ continued optimization.
 
 The request MUST NOT carry Evidence that the
 [Usage Sharing Element](usage-sharing-element.md) never shares, so the remote
-server is sent no more than usage sharing could send it, with the one
-exception for `id.email` and `id.salt` below. That Evidence is
+server is sent no more than usage sharing could send it, with the
+exceptions for `id.email`, `id.salt`, and `humanconfidence` below. That
+Evidence is
 every key for which the usage sharing filter function returns false whatever
 the configuration and even when all Evidence is shared, as
 [Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
@@ -412,11 +413,16 @@ therefore leave out of the request:
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
 - `id.email` and `id.salt`, matched as the whole key or after a `.`, unless a
-  Flow Element in the Pipeline accepts that exact key. This is the one
+  Flow Element in the Pipeline accepts that exact key. This is an
   exception to the usage sharing rules. The remote server needs these values
   to create a 51Did from a hashed email. A Flow Element that accepts
   `query.id.email` lets `query.id.email` through, but not `header.id.email` or
   the whole key `id.email`.
+- `humanconfidence`, matched as the whole key or after a `.`, unless the key is
+  `query.humanconfidence` and a Flow Element in the Pipeline accepts it. The
+  remote server needs it to redeem a
+  [sealed Human Confidence result](../features/human-confidence.md#redeeming-through-the-json-call).
+- `humanconfidencepage`, matched as the whole key or after a `.`.
 - Any key whose prefix is `query.`, which carries both query string and form
   parameters, unless its field starts with `51D_` or a Flow Element in the
   Pipeline accepts it, as
