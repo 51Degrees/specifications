@@ -280,6 +280,7 @@ dictionary no header at all.
 10. A covered component cannot be rebuilt from the accepted Evidence, see
     [rebuilding the signature base](#rebuilding-the-signature-base). Status
     **Unverified**, reason `ComponentUnavailable`.
+    Where the base would be too long, the reason is `BaseTooLarge`.
 11. The key directory is resolved through the cache, see
     [obtaining the key](#obtaining-the-key).
     - The fetch has not finished when the wait budget runs out. Status
@@ -447,6 +448,12 @@ strict form, such as one writing a space after a parameter semicolon.
   because the base is ASCII text. The signature reports Unverified with
   reason `ComponentUnavailable`, and the character MUST NOT be replaced by
   another.
+- The signature base MUST NOT be longer than 65,536 bytes. Components are
+  rebuilt in the order the signature lists them, and the length is added up
+  as each one is. One that cannot be rebuilt ends the check there with reason
+  `ComponentUnavailable`. Where a component takes the base past the limit, the
+  check ends with status Unverified and reason `BaseTooLarge`, and the
+  components after it are not read.
 - `@method` is the value of `server.request-method`. `@path` is the value
   of `server.request-path`. `@query` is the value of
   `server.request-query` with a leading `?` added, and where the key is
@@ -723,6 +730,7 @@ Notes for implementers:
 | InlineDirectory      | Unverified | The agent carried its key set inline in a `data:` URI and the Element is not configured to accept that. |
 | UnboundSignature     | Invalid    | The signature covered neither `@authority` nor `@target-uri`, so nothing ties it to this request and one captured elsewhere could be replayed here. |
 | ComponentUnavailable | Unverified | The signature covered part of the request that the Element does not read, or that the Evidence the Pipeline holds cannot rebuild. |
+| BaseTooLarge         | Unverified | The text the signature covers would be longer than 65,536 bytes.                                       |
 | DirectoryPending     | Timeout    | The key directory was still being fetched when the wait budget ran out.                                |
 | DirectoryUnavailable | Unverified | The key directory could not be fetched or could not be read.                                           |
 | UnknownKey           | Invalid    | The key directory was read and holds no key with the key id the signature names, which is evidence that the key was withdrawn. |
