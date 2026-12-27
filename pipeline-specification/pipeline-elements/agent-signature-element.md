@@ -429,6 +429,10 @@ strict form, such as one writing a space after a parameter semicolon.
   [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a
   server ignore the Host header where the target has a host of its own, so a
   Host header that differs from it is not a reason to refuse the request.
+  The user part of such a target, as in `http://user@example.com/`, is left out
+  of `header.host`, as section 3.2 of
+  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) has a client
+  leave it out of the Host header.
 - Over HTTP/2, `header.host` is the `:authority` field, and the Host header
   only where there is no such field, as section 8.3.1 of
   [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113#section-8.3.1) says.
