@@ -698,6 +698,9 @@ Notes for implementers:
   say, and an `OKP` or `EC` key with no `crv` cannot be read.
 - The `n` of an `RSA` key has no zero byte in front, as section 6.3.1.1 of
   RFC 7518 requires. A key that has one cannot be read.
+- The `x` and `y` of an `EC` key on `P-256` are 32 bytes each once decoded, with
+  any zero bytes in front kept, as sections 6.2.1.2 and 6.2.1.3 of RFC 7518 say.
+  A key where either has another length cannot be read.
 - RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
