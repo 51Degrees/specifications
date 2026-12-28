@@ -22,12 +22,12 @@ a remote server. Some parts of testing are carried out using mocks.
 A test of the Cloud Engine checks the Properties its Resource Key grants, as
 the `accessibleproperties` answer lists them, and never the columns of a data
 CSV or the whole Property list in the metadata, because a new Property reaches
-those before any Resource Key. A short fixed list of Properties that every test
-Resource Key must have, DeviceType, IsMobile, and BrowserName, stays a hard
-failure, so a Resource Key that loses access fails the test. A test of the
-On-premise Engine that finds a Property without a typed getter keeps failing,
-because a missing getter is a real gap, so the change that adds the getters
-for a new Property is merged before the data file that carries it.
+those before any Resource Key. A short fixed list of Properties that every
+test Resource Key must have, DeviceType and IsMobile, stays a hard failure, so
+a Resource Key that loses access fails the test. A test of the On-premise
+Engine that finds a Property without a typed getter keeps failing, because a
+missing getter is a real gap, so the change that adds the getters for a new
+Property is merged before the data file that carries it.
 
 General tests
 
