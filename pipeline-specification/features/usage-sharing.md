@@ -16,7 +16,8 @@ to produce each payload.
 
 Shared data includes details such as:
 
-- Evidence values
+- Evidence values, apart from
+  [what is never shared](../pipeline-elements/usage-sharing-element.md#what-is-never-shared).
 - Pipeline configuration.
 - OS, programming language and API versions.
 

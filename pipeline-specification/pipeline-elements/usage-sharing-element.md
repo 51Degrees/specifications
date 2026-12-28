@@ -5,29 +5,31 @@ feature.
 
 ## Accepted Evidence
 
-The Usage Sharing Element MUST NOT accept any Evidence. Its
-[accepted Evidence](../features/advertize-accepted-evidence.md) is empty, so it
-never adds a key to the Evidence a Pipeline accepts. The features that are
-built from a Pipeline's accepted Evidence, being [caching](../features/caching.md)
-and the ETag and Vary headers of the
-[client-side endpoints](../features/web-integration.md#cache-header-detail),
-therefore never depend on it. Usage sharing collects what it sees in order to
-share it, and none of it changes a result, so none of it belongs in a cache key
-or an ETag.
+The Usage Sharing Element MUST NOT accept any Evidence. Its [accepted
+Evidence](../features/advertize-accepted-evidence.md) is empty, so it never adds
+a key to the Evidence a Pipeline accepts. The features that are built from a
+Pipeline's accepted Evidence, being [caching](../features/caching.md) and the
+ETag and Vary headers of the [client-side
+endpoints](../features/web-integration.md#cache-header-detail), therefore never
+depend on it. Usage sharing collects what it sees in order to share it, and none
+of it changes a result, so none of it belongs in a cache key or an ETag.
+
+The element does not add to the Vary header.
 
 It shares instead what it finds, from two places:
 
 - every Evidence value in the Flow Data, and
-- every header that is not [left out](#what-is-never-shared), every cookie whose
-  name starts with `51D_`,
-  every query string or form parameter whose name starts with `51D_` or that a
-  Flow Element in the Pipeline accepts, and every session value whose name
-  starts with `51D_`, of the web request, with its client IP address, its
-  protocol and the method of its request line, where it has one, when the web
-  integration supplies the request as
-  `server.http-request` (see
-  [Populating Evidence](../features/web-integration.md#populating-evidence)).
-  This is how a header that no other Flow Element accepts is still shared.
+- the following from the web request, when the web integration supplies it as
+  `server.http-request` (see [Populating
+  Evidence](../features/web-integration.md#populating-evidence)):
+  - all headers that are not [left out](#what-is-never-shared), even if no other
+    Flow Element accepts them
+  - cookies whose name starts with `51D_`, and session values likewise
+  - query string and form parameters if the name starts with `51D_` or a Flow
+    Element in the Pipeline accepts them, less the [eight keys that are never
+    passed on](../features/advertize-accepted-evidence.md#passing-evidence-on)
+  - client IP address, protocol and (if there is a request line) the method
+
   [Shared Evidence](#shared-evidence) gives the rules in full, including the
   block list for headers and the option to share all Evidence.
 
@@ -45,11 +47,15 @@ protocol.
 
 #### What is never shared
 
-This is the one list of what usage sharing leaves out in every configuration,
-sharing all Evidence included. Other pages refer to it. In short, it is an
-email address and its salt, the credentials of the request, its path and query
-string, the query string of the page before it, every cookie the site sets for
-itself, and every parameter that the Pipeline does not use.
+Some Evidence is never shared, whatever the configuration (sharing all Evidence
+included). In short:
+
+- email address and its salt
+- the request's credentials, path and query string
+- query string of the referer
+- cookies the site sets for itself, and parameters the Pipeline doesn't use
+- eight `query.` keys that describe a request, listed in [Passing Evidence
+  on](../features/advertize-accepted-evidence.md#passing-evidence-on)
 
 The filter function MUST return false (i.e. not shared) for these keys,
 matched as the whole key or after a `.`, whatever the configuration and even
@@ -57,9 +63,9 @@ when all Evidence is shared:
 
 - `id.email`, which is a raw email address.
 - `id.salt`, which is the salt used to make hashed email identifiers.
-- `header.authorization` and `header.proxy-authorization`, which hold the
-  credentials of the request (sections 11.6.2 and 11.7.2 of
-  [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2)).
+- `header.authorization` and `header.proxy-authorization`, the credentials of
+  the request ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2)
+  sections 11.6.2 and 11.7.2).
 - `request-query`, which is the whole query string. Sharing it would undo the
   rules for query string parameters below.
 - `request-path`, which is the path of the request. Sharing it makes each page
@@ -73,8 +79,8 @@ when all Evidence is shared:
   Evidence under the rules below, and no other cookie is shared through the
   header.
 
-`header.referer` is shared without its query string, being everything from the
-first `?`, because that part is another page's query string.
+`header.referer` is shared without its query string (everything from the first
+`?`).
 
 So `query.id.email`, `server.request-path` and `header.cookie` are never shared, while
 `query.valid.email` is an ordinary query string parameter, which the rule for
@@ -102,6 +108,11 @@ the Pipeline uses when a Flow Element in the Pipeline accepts it, as that Flow
 Element's list of keys or its filter function says
 ([Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)).
 The Usage Sharing Element accepts no Evidence, so it adds no key of its own.
+
+It MUST also return false for the eight `query.` keys in [Passing Evidence
+on](../features/advertize-accepted-evidence.md#passing-evidence-on), whichever
+Flow Element accepts them. Applies to keys from the Evidence and from
+`server.http-request`.
 
 The `query.` prefix carries both the parameters of the query string and the
 form parameters of a POST request body
