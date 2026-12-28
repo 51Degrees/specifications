@@ -172,7 +172,10 @@ AspectEngine:
     Cloud Aspect Engine of its own adds a second, built on the same Cloud
     Aspect Engine code with another Data Key
 - check that an Engine whose Element Data another Flow Element also writes
-  does not allow a cache to be added
+  does not use a cache that gives one instance to more than one request, and
+  that a cache that does not say which kind it is counts as one
+- check the case where a Flow Element can declare an Engine's key after the
+  Pipeline is built. The Engine stops using its cache once the key is declared
 - check that disposing an Engine while process calls, lazy tasks and a
   refresh are running waits for them, with no crash and every value read
   intact
@@ -367,12 +370,17 @@ SetHeaders
 ### AgentSignature
 
 With a Device Detection Engine before the Agent Signature Element, and the
-Derived Property Element running the Human Confidence script after both:
+Derived Property Element running the Human Confidence script after both. The
+Engine's Properties include `IsCrawler` unless the line says otherwise:
 
-- check that a request with a desktop Chrome `User-Agent`, which Device
-  Detection reads as no crawler's, and a Web Bot Auth signature gives
-  `IsCrawler` true in the `device` Element Data and a `HumanConfidence` of
-  Low, for each of the outcomes Invalid, Unverified, Timeout and Verified
+- check a request with a desktop Chrome `User-Agent`, the Evidence that the
+  51Degrees JavaScript sends once it has run, and a Web Bot Auth signature. It
+  gives `IsCrawler` true in the `device` Element Data and a `HumanConfidence` of
+  Low. Check it for each of the outcomes Invalid, Unverified, Timeout, and
+  Verified
+- check, with an on-premise Device Detection Engine, that the same request
+  without the Evidence from the JavaScript gives `IsCrawler` true, and a
+  `HumanConfidence` with no value
 - check that the same request with no signature headers leaves the `device`
   Element Data as Device Detection wrote it, and the same
   `HumanConfidence` as a Pipeline with no Agent Signature Element gives
@@ -380,6 +388,15 @@ Derived Property Element running the Human Confidence script after both:
   not the other, with signatures that carry another tag or none, or with a
   `Signature-Agent` header alone, leaves `IsCrawler` as Device Detection
   wrote it
+- check the same for a `Signature` or `Signature-Input` header that cannot be
+  read, for a tagged `Signature-Input` member whose label is not in
+  `Signature`, and for a `tag` written as a Token
+- check the same for a signature under the `query.` keys where forwarded
+  Evidence is not trusted, which reports Absent
+- check that a request with several signatures, one of them tagged
+  `web-bot-auth`, gives `IsCrawler` true
+- check that a Web Bot Auth signature leaves every other Property of the
+  `device` Element Data as Device Detection wrote it
 - check, with `Signature` holding a member `sig1`, that a `Signature-Input`
   of `sig1=?1;tag="web-bot-auth"`, a bare item and not an Inner List,
   leaves `IsCrawler` as Device Detection wrote it, that an Inner List with
@@ -388,30 +405,134 @@ Derived Property Element running the Human Confidence script after both:
 - check that a signature whose covered components name one identifier
   twice, such as `"@authority"`, reports Invalid with reason `Malformed`,
   and that the request still gives `IsCrawler` true
-- check that a signature whose covered components are all distinct, such
-  as `"host";x=1` to `"host";x=3000`, and whose base would hold more than
-  64 KB, reports Unverified with reason `BaseTooLarge` and still gives
-  `IsCrawler` true, while one with a base under the limit is checked as
-  before, and that a base of exactly 65,536 bytes is built and one of
-  65,537 is not
+- check the same for `"signature-agent";key="sig";req` beside
+  `"signature-agent";req;key="sig"`, which are one identifier with its
+  parameters in another order
+- check that a signature covering `"@authority"`, `"@query"`, and
+  `"@target-uri"`, for a request whose query is 40,000 bytes long, reports
+  Unverified with reason `BaseTooLarge` and still gives `IsCrawler` true
+- check that the same signature is checked as usual where the query is 1,000
+  bytes long
+- check that a base of exactly 65,536 bytes is built and one of 65,537 is not
+- check that a component that takes the base past the limit gives
+  `BaseTooLarge` where a header the Element does not accept is listed after it,
+  and that the reason is `ComponentUnavailable` where that header is listed
+  first
+- check that a `nonce` of 66,000 bytes gives `BaseTooLarge` where `"@authority"`
+  is listed before a header the Element does not accept
+- check that a component with a parameter the Element does not know, such as
+  `"host";x=1`, or one that does not apply to it, such as `"@method";key="a"`,
+  reports Unverified with reason `ComponentUnavailable`
+- check that a signature covering `"signature-agent";key="sig"` and
+  `"@authority";x=1`, and no other component that ties it to the request, reports
+  `ComponentUnavailable` and not `UnboundSignature`, where the `Signature-Agent`
+  header has a member `sig`
+- check that a signature covering `"@authority"` and
+  `"signature-agent";key="sig";x=1` reports `ComponentUnavailable` and not
+  `NoAgent`, where the `Signature-Agent` header has a member `sig`
 - check, with a `Signature-Input` member `sig1` that is an Inner List with
   `tag="web-bot-auth"`, that a `Signature` member `sig1` holding a Byte
   Sequence gives `IsCrawler` true, and that `sig1=?1` and `sig1=abc`, which
   are not Byte Sequences, leave `IsCrawler` as Device Detection wrote it
+- check that each of those members of the wrong type reports Invalid with
+  reason `Malformed`, and that a good signature `sig1` beside a member
+  `sig2=?1` in both headers reports the same and gives `IsCrawler` true
+- check that a fetch refuses each of these addresses:
+  - `10.0.0.1`, in a block that the registries mark False
+  - `2002:808:808::1` (6to4) and `2001::1` (Teredo), in blocks marked `N/A`
+  - `192.88.99.1`, in a block with a blank mark
+  - `224.0.0.1`, a multicast address
+  - `64:ff9b::a00:1` (NAT64) and `::a00:1` (IPv4-compatible), which carry
+    `10.0.0.1`
+- check that a fetch takes `192.0.0.9`, which is marked True inside a block
+  marked False, and `64:ff9b::808:808` and `::808:808`, which carry `8.8.8.8`
+- check that the IPv4-mapped address `::ffff:808:808` is refused where it is
+  written in the URI, and is read as `8.8.8.8` where a name resolves to it
+- check, with a client that the caller supplies, that a URI with a refused
+  address is refused before the client is used
+- check that a name that resolves to a refused address and to one that passes
+  is fetched from the one that passes, and that a name with only refused
+  addresses reports Unverified with reason `DirectoryUnavailable`
 - check that a request with a Web Bot Auth signature and an unreadable
-  `Signature-Agent` header gives `IsCrawler` true
+  `Signature-Agent` header, or with none, gives `IsCrawler` true
+- check that a `keyid` written as a Token reports `MissingParameter`, that an
+  `alg` or a `nonce` written as a Token is read as absent, and that a
+  `signature-agent` component whose `key` is a Token reports `NoAgent`
+- check that an RSA key with a modulus shorter than 2,048 bits reports Invalid
+  with reason `SignatureMismatch`
+- check that a key directory response is not used where its `Content-Digest`
+  does not match, where the signature tagged for the directory does not check
+  out, or where that tag has no `Signature` member that can be read
+- check that a key directory response is used where it has no signature, where
+  its signature has another tag or the tag as a Token, and where its
+  `Content-Digest` or `Signature-Input` cannot be read
+- check that, while every refresh fails, a key directory already held answers
+  for one further cache lifetime and no longer
 - check that, where forwarded Evidence is trusted, a signature under the
   `query.` keys gives `IsCrawler` true
+- check, with a cloud Device Detection Engine, that a Web Bot Auth signature
+  gives `IsCrawler` true where the cloud request failed, and where the response
+  has no `device` portion
+- check, with a Device Detection Engine built with Property names that leave
+  `IsCrawler` out, and no Derived Property Element, that a request with a Web Bot
+  Auth signature leaves the `device` Element Data as Device Detection wrote it. A
+  read of `IsCrawler` gives `PropertyExcludedFromEngineConfiguration`, where the
+  Engine is on-premise and its data file has `IsCrawler`
+- check the same with a Resource Key that does not include `IsCrawler`. The read
+  gives `PropertyNotAccessibleWithResourceKey`, where the key includes another
+  `device` Property and the cloud request worked
+- check the same with a data file that does not have `IsCrawler`. The read gives
+  `DataFileUpgradeRequired`, where the Engine's metadata lists `IsCrawler` or its
+  Element Data has a typed accessor for it
+- check, with a Resource Key that includes `IsCrawler`, a request with a Web Bot
+  Auth signature after the request for the key's Properties failed. The Element
+  writes nothing and causes no fetch. A read of `IsCrawler` gives the value in the
+  cloud response, or `CloudRequestFailed` where the response has none. Once the
+  Properties have loaded, a further such request gives `IsCrawler` true
+- check, with an on-premise Device Detection Engine, that every way of reading
+  `IsCrawler` gives the value the Element set
 - check that, in a Pipeline with no Device Detection Engine, the Element
   adds no error or warning and reports its own Properties as it does with
   one
-- check that, where Device Detection is added after the Element, building
-  the Pipeline writes one warning, and that, where it is added before, no
-  warning is written
+- check that building the Pipeline writes no warning where the Element comes
+  after Device Detection and is not in a parallel group, with Device Detection
+  in a group before it and on its own
+- check that building the Pipeline writes one warning, and still builds it,
+  where the Element comes before Device Detection, in a parallel group or not
+- check the same where the Element and Device Detection are in the same parallel
+  group
+- check the same where the Element is in a parallel group that comes after
+  Device Detection and does not hold it
+- check a request with a Web Bot Auth signature where the Element is in a parallel
+  group after Device Detection, and where it is in the same group. `IsCrawler`
+  stays as Device Detection wrote it, and the Element gives its own Properties
+- check that an Element alone in a group, after Device Detection, sets
+  `IsCrawler`, and that no warning is written
+- check, where a group can hold a group, that an Element alone in a group inside
+  one that has other members leaves `IsCrawler` as Device Detection wrote it
+- check that the warning for each layout that has one says that the Element does
+  not set `IsCrawler`
+- check a Pipeline that has Device Detection and runs Flow Elements in parallel,
+  where it cannot be told whether the Element is in a group. The Element leaves
+  `IsCrawler` as Device Detection wrote it. One warning says that `IsCrawler` is
+  not set, and none names a layout
+- check that building the Pipeline writes no warning where it has no Device
+  Detection, with the Element in a parallel group and not
 - in an implementation whose Engines can still process in a background
   task, check that the Element sets `IsCrawler` after such a Device
   Detection has finished, and sets nothing where that Device Detection
   does not finish within its lazy loading timeout or fails
+- check that a Pipeline with the Element and an Engine under the `device` key
+  does not build where the Engine has a cache that gives one instance to more than
+  one request, in a parallel group or not, and from a configuration file as well
+  as in code
+- check that the Engine refuses such a cache added after such a Pipeline is
+  built, and that a cloud Device Detection Engine refuses it too
+- check that an Engine under the `device` key that supports a cache takes one
+  that gives each request a copy of its own, before the Pipeline is built and
+  after
+- check that a cloud Device Detection Engine given a cache before the Pipeline
+  is built ignores it with one warning, and that the Pipeline is built
 
 ### JSONBuilder
 

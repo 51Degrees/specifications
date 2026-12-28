@@ -154,8 +154,8 @@ which writes `IsCrawler` into the `device` instance that Device Detection
 provides. A Flow Element of the second kind writes only the Properties its
 specification names. Each
 Element Data records when a Flow Element that writes it finishes, and a Flow
-Element that shares the instance opens it for writing again when it starts to
-process. A write through its write methods while the instance is recorded as
+Element that shares the instance opens it for writing again before it writes to
+it. A write through its write methods while the instance is recorded as
 finished MUST fail with an error, except by a
 [lazy property's](#lazy-properties) task.
 
@@ -241,6 +241,7 @@ an Engine whose Aspect Data reads from a results instance MUST NOT allow a
 cache to be added.
 
 An Engine whose Element Data another Flow Element also writes, as two Flow
-Elements that share one instance do, MUST NOT allow a cache to be added
-either, because the other Flow Element would write into an instance that
-other requests are reading.
+Elements that share one instance do, MUST NOT use a cache that gives one
+instance to more than one request, because the other Flow Element would write
+into an instance that other requests are reading. The [caching](caching.md)
+feature says how that is checked, and which cache can be used.

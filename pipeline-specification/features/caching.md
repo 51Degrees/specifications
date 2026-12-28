@@ -129,27 +129,37 @@ If access to the properties of an Aspect Data implementation cannot be
 guaranteed to be thread-safe, then the corresponding Engine MUST NOT
 allow a cache to be added.
 
-An Engine whose Element Data another Flow Element also writes MUST NOT
-allow a cache to be added either, because the other Flow Element would
-write into an instance that other requests are reading, as
-[thread safety](thread-safety.md#aspect-data) describes. The Pipeline
-checks this when it is built, at any depth of parallel groups, and does
-not build where a Flow Element in it writes into the Element Data of an
-Engine that has a cache. An Engine in such a Pipeline refuses a cache
-added after the Pipeline is built. The Element Data a Flow Element writes
-does not change once the Pipeline is built. Where an implementation
-cannot hold a Flow Element to that, the Engine checks again each time it
-is about to use its cache, and does not use it where the check fails. A
-cache that stores a copy of the
-instance and gives each request a copy of its own keeps this rule, and
-need not be refused. A Pipeline MUST apply these checks however it is
-built or configured.
+An Engine whose Element Data another Flow Element also writes MUST NOT use a
+cache that gives one instance to more than one request, because the other Flow
+Element would write into an instance that other requests are reading, as
+[thread safety](thread-safety.md#aspect-data) describes. A cache that stores a
+copy of the instance and gives each request a copy of its own MAY be used. Such a
+cache MUST say that it does so, in a way that the Engine can read. A cache that
+does not say so counts as one that gives one instance to more than one request.
+
+A Flow Element that writes into the Element Data of a Flow Element with another
+Element Data key MUST declare the keys it writes. They do not change once the
+Pipeline is built. The declaration is what these checks read:
+
+- When a Pipeline is built, it MUST NOT build where a Flow Element in it, at any
+  depth of parallel groups, writes into the Element Data of an Engine that has a
+  cache of the first kind. A cache that the Engine ignores does not count.
+- Once the Pipeline is built, an Engine in it whose Element Data another Flow
+  Element writes MUST refuse such a cache with an error. That holds for a
+  [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md#configuration-options)
+  too, which ignores a cache at any other time.
+- Where an implementation cannot hold a Flow Element to the keys it declared,
+  the Engine MUST check again each time it is about to use its cache, and MUST
+  NOT use it where the check fails.
+
+A Pipeline MUST apply these checks however it is built or configured.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
 a duplicate of the instance, reference counting to ensure cleanup happens,
-etc.) 51Degrees has decided not to pursue these at present, so the current
-implementations simply do not support adding a cache in these cases.
+etc.) 51Degrees has decided not to pursue these at present, so the caches that
+the packages supply do none of this. A caller can supply a cache of its own that
+gives each request a copy, where the rules above allow one.
 
 ## Values created for one request
 

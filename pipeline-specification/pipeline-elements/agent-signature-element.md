@@ -20,7 +20,7 @@ Four terms are used throughout this specification:
 
 - A **key directory** is a small JSON document that an agent publishes at a
   well known address, holding the public keys that the agent signs with.
-- A **thumbprint** is a short fingerprint of a public key, worked out from
+- A **thumbprint** is a short hash of a public key, worked out from
   the key itself, so two parties can name the same key without sending the
   whole key.
 - The **signature base** is the exact block of text that the agent signed,
@@ -183,7 +183,7 @@ never looks like an answer. Only `AgentSignature` and
 | **Name**                    | **Type**  | **Description**                                                                                                                                                       |
 |-----------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | AgentSignature              | string    | The outcome, one of `Absent`, `Invalid`, `Unverified`, `Timeout` and `Verified`. Always has a value.                                                                  |
-| AgentSignatureReason        | string    | Why the outcome is what it is, one of the seventeen reason codes below. Always has a value.                                                                           |
+| AgentSignatureReason        | string    | Why the outcome is what it is, one of the 18 reason codes below. Always has a value.                                                                                  |
 | AgentSignatureAgent         | string    | The `Signature-Agent` member value exactly as the agent sent it, for example `https://chatgpt.com`. Has a value once the header has been read.                        |
 | AgentSignatureKeyId         | string    | The `keyid` signature parameter, being the thumbprint of the key the agent signed with. Has a value once the signature has been paired with its parameters.           |
 | AgentSignatureAlgorithm     | string    | The RFC 9421 registry name of the algorithm settled on, or the name the agent asked for when the Element does not verify that algorithm.                              |
@@ -219,12 +219,11 @@ messages are:
 
 ## Setting IsCrawler
 
-`IsCrawler` says whether the source of a request identifies itself as
-operating without human interaction. A request that carries a Web Bot Auth
-signature identifies itself so, whatever its `User-Agent` header says and
-whether or not the signature checks out. So the Element sets `IsCrawler`
-itself, and every Flow Element after it, Human Confidence among them, reads
-the value the Element set.
+A request that carries a Web Bot Auth signature identifies itself as operating
+without human interaction, whatever its `User-Agent` header says and whether or
+not the signature checks out. So the Element sets `IsCrawler`
+itself, where Device Detection's Properties include it, and every Flow Element
+after it, Human Confidence among them, reads the value the Element set.
 
 ### When a request carries a Web Bot Auth signature
 
@@ -262,7 +261,7 @@ forwarded Evidence is trusted and the request holds `query.signature` or
 
 Whether the signature checks out does not matter. The Element sets
 `IsCrawler` for a request that carries a Web Bot Auth signature whatever
-the outcome, so it does so for every Invalid, Unverified, Timeout and
+the outcome, so it does so for every Invalid, Unverified, Timeout, and
 Verified outcome that the process reaches with such a signature. Nor does
 the `Signature-Agent` header matter, so the Element sets `IsCrawler` for a
 request whose `Signature-Agent` header is missing or cannot be read, where
@@ -289,10 +288,26 @@ not set `IsCrawler` for them:
 
 Where the request carries a Web Bot Auth signature, the Element sets
 `IsCrawler` to true, with a value, in the `device` Element Data, whatever
-Device Detection set it to. It changes no other Property of that Element
-Data. Where the request carries no Web Bot Auth signature, the Element does
-not write the `device` Element Data at all, so `IsCrawler` is what Device
-Detection set.
+Device Detection set it to. It MUST do so only where Device Detection has loaded
+[Property metadata](../features/properties.md#property-metadata) that lists
+`IsCrawler` as available. That leaves out Property names, a Resource Key, or a
+data file without `IsCrawler`, and metadata that is not loaded. The Element judges
+this for each request, when it runs, and its check MUST NOT cause the metadata to
+be fetched, because the visitor's request would wait for it. Where the condition
+does not hold, the Element writes nothing. A read of `IsCrawler` then gives what
+Device Detection wrote, or, where it wrote no value, the reason that
+[properties](../features/properties.md#deciding-the-reason) has. The Element
+does not set `IsCrawler` where it runs
+[in a parallel group](#where-the-element-goes-in-the-pipeline). It changes no
+other Property of that Element Data. Where the request carries no Web Bot Auth
+signature, the Element does not write the `device` Element Data at all, so
+`IsCrawler` is what Device Detection set.
+
+On the same condition, the Element sets `IsCrawler` in a `device` Element Data
+that holds no values. There is one after a cloud request that failed, and after a
+response with no portion for Device Detection. A read of `IsCrawler` after that
+gives the value the Element set, and not one from a
+[results instance](../features/thread-safety.md#results-instances).
 
 Where the Flow Data holds no `device` Element Data, because the Pipeline
 has no Device Detection Engine, the Element writes nothing there and adds no
@@ -300,23 +315,19 @@ error or warning. Its own Properties are not affected.
 
 Device Detection has finished writing its Element Data when the Element
 runs, because no Engine processes in a background task:
-[lazy loading](../advanced-features/lazy-loading.md) has no effect. Until
-an implementation has made lazy loading have no effect, where its Engines
-can still process in a background task, it MUST have the Element wait for
-Device Detection to finish, for no longer than that Device Detection's
-lazy loading timeout, before it sets `IsCrawler`, and MUST have it write
-nothing where that wait times out, is canceled, or Device Detection fails,
-because a value it wrote could then be replaced by, or written at the same
-time as, Device Detection's.
+[lazy loading](../advanced-features/lazy-loading.md) has no effect. Where the
+Engines of an implementation can still process in a background task, the Element
+MUST wait for Device Detection to finish before it sets `IsCrawler`, for no
+longer than Device Detection's lazy loading timeout. It MUST write nothing where
+that wait times out or is canceled, or where Device Detection fails. A value
+written then could be replaced by Device Detection's, or written at the same
+time as it.
 
 ### Where the Element goes in the Pipeline
 
 The Element MUST be added to the Pipeline after the Device Detection Engine,
 because Device Detection writes `IsCrawler` when it processes, and a value
-it writes after the Element would replace the Element's. Where Device
-Detection comes after the Element, the Element SHOULD write one warning
-when the Pipeline is built, saying so. The Pipeline is still built, and the
-Element still gives its own Properties.
+it writes after the Element would replace the Element's.
 
 The Element and Device Detection share the `device` Element Data, as
 [thread safety](../features/thread-safety.md#element-data) describes, so:
@@ -325,14 +336,53 @@ The Element and Device Detection share the `device` Element Data, as
   [parallel](../advanced-features/parallel-processing.md) group, because a
   member writes only its own Element Data. Where Device Detection is a
   member of a group, the Element runs after that group.
-- A Device Detection Engine MUST NOT allow a cache to be added, as
-  [caching](../features/caching.md) requires of an Engine whose Element Data
-  another Flow Element also writes. Neither Device Detection Engine allows
-  one today. The
+- A Device Detection Engine MUST NOT use a cache that gives one instance to
+  more than one request, as
+  [caching](../features/caching.md#data-lifetime-and-concurrency-issues)
+  requires of an Engine whose Element Data another Flow Element also writes.
+  Neither Device Detection Engine uses one today. The
   [on-premise](../../device-detection-specification/pipeline-elements/device-detection-on-premise.md)
   Engine supports no results cache, and a cache added to a
   [Cloud Aspect Engine](cloud-aspect-engine.md#configuration-options) is
-  ignored.
+  ignored, or refused where it is added after the Pipeline is built.
+
+The Element MUST NOT write the `device` Element Data while it runs as a member of
+a parallel group, whatever the request carries. It still gives its own Properties.
+What counts is whether another Flow Element can run beside the Element, at any
+depth of groups. So an Element alone in its group is not in a parallel group here,
+unless that group is inside one that has other members.
+
+An implementation that knows, when the Pipeline is built, in what order its Flow
+Elements will run SHOULD write a warning, as this table says. Device Detection is
+recognized by its Element Data key, `device`:
+
+| **Layout**                                                           | **Warning** |
+|----------------------------------------------------------------------|-------------|
+| The Element after Device Detection, and not in a parallel group      | None        |
+| The Element before Device Detection, in a parallel group or not      | One         |
+| The Element and Device Detection in the same parallel group          | One         |
+| The Element in any other parallel group, after Device Detection      | One         |
+| No Device Detection in the Pipeline                                  | None        |
+
+Each warning names its layout, says that the Element does not set `IsCrawler`
+there, and is written once for each Pipeline. With no Device Detection there is
+no `IsCrawler` to set, so nothing is written wherever the Element is. In every
+layout the Pipeline MUST still be built, and the Element still gives its own
+Properties.
+
+An implementation that never runs Flow Elements in parallel knows that the Element
+is not in a parallel group, so the Element sets `IsCrawler`. Where an
+implementation runs them in parallel and cannot tell whether the Element is in a
+group, the Element MUST NOT write the `device` Element Data. No warning names a
+layout then. If the Pipeline has Device Detection, the Element SHOULD write one
+warning that `IsCrawler` is not set.
+
+The Element belongs before every Flow Element with a value that depends on
+`IsCrawler`. One is a [Derived Property Element](derived-property-element.md)
+that runs the Human Confidence script, which would otherwise read `IsCrawler`
+before the Element sets it. No warning is given for that, because
+[where a Derived Property Element sits is not
+judged](derived-property-element.md#the-pipeline-check).
 
 ## Process
 
@@ -355,7 +405,11 @@ and MUST NOT stop the Pipeline.
 2. One of the two headers is present without the other, or either fails to
    parse, or the same label does not appear in both, or the
    `Signature-Agent` header fails to parse. Status **Invalid**, reason
-   `Malformed`.
+   `Malformed`. The same holds where a member of `Signature-Input` is not an
+   Inner List, or a member of `Signature` is not a Byte Sequence. One such
+   member is enough, so no other signature in the request is checked. The
+   Element still sets `IsCrawler` where another member is a signature tagged
+   `web-bot-auth`.
 3. No signature carries the parameter `tag="web-bot-auth"`. Status
    **Invalid**, reason `TagMismatch`. Where more than one signature
    carries that tag, each is checked independently through the steps
@@ -368,14 +422,18 @@ and MUST NOT stop the Pipeline.
    directory wait and the header is written by the sender. Signatures
    carrying other tags are discarded without counting.
 4. The signature's covered components name one component identifier more
-   than once. Status **Invalid**, reason `Malformed`. Section 2.1 of
-   [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.1) says
+   than once. Status **Invalid**, reason `Malformed`. Section 2 of
+   [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2) says
    that "Within a single list of covered components, each component
-   identifier MUST occur only once". Two identifiers are the same unless
-   their names or their parameters differ, so they are compared in their
-   strict serialisation, which also finds one identifier spelled two legal
-   ways. This is checked before anything else about the signature, so no
-   signature base is built for it.
+   identifier MUST occur only once". It also says that "the order of
+   parameters is not significant when comparing two component identifiers".
+   So two identifiers are the same where they have the same name and the
+   same parameters with the same values, whatever order the parameters are
+   in. The name and each parameter are compared in their strict
+   serialization, which also finds one identifier spelled two legal ways.
+   The signature base keeps the order the signer sent. This is checked
+   before anything else about the signature, so no signature base is built
+   for it.
 5. The signature's `created` or `expires` names a time outside the range
    the implementation can hold. Status **Invalid**, reason `Malformed`.
    Carrying such a value forward as the nearest time the implementation
@@ -383,7 +441,7 @@ and MUST NOT stop the Pipeline.
    ago, and the signature would then pass the check at step 7 rather
    than failing it.
 6. The signature is missing `created`, `expires` or `keyid`. Status
-   **Invalid**, reason `MissingParameter`. The `keyid`, `alg` and `nonce`
+   **Invalid**, reason `MissingParameter`. The `keyid`, `alg`, and `nonce`
    parameters are each read only where written as a String, as section 2.3
    of [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.3)
    defines them, and a value of another type is read as absent. So a
@@ -396,7 +454,9 @@ and MUST NOT stop the Pipeline.
 8. No `Signature-Agent` member can be used for this signature, see
    [finding the agent](#finding-the-agent). Status **Unverified**, reason
    `NoAgent`. A signature with no key to check it against has not been
-   found wanting, so the status is not Invalid.
+   found wanting, so the status is not Invalid. Only the name and the `key`
+   of a covered component are looked at here. Any other parameter is judged
+   at step 11.
 9. The member that applies carries its key set inline in a `data:` URI and
    the Element is not configured to accept an inline key set. Status
    **Unverified**, reason `InlineDirectory`. A key set sent with the
@@ -408,12 +468,17 @@ and MUST NOT stop the Pipeline.
    agent cover one of the two so that the signature says something about
    the request it arrived on. A signature covering neither would check out
    just as well against a request sent to any other site, so one captured
-   elsewhere could be replayed here.
+   elsewhere could be replayed here. Only the name of a component is looked
+   at here, and its parameters are judged at step 11.
 11. A covered component cannot be rebuilt from the accepted Evidence, see
     [rebuilding the signature base](#rebuilding-the-signature-base). Status
-    **Unverified**, reason `ComponentUnavailable`. Where every component
-    can be rebuilt but the signature base would hold more than 64 KB, the
-    base is not built. Status **Unverified**, reason `BaseTooLarge`.
+    **Unverified**, reason `ComponentUnavailable`. Where a component takes
+    the signature base past 64 KB, the base is not built. Status
+    **Unverified**, reason `BaseTooLarge`. The components are taken in the
+    order the signature lists them, so the first one that cannot be rebuilt
+    or that passes the limit decides the reason. The length starts with the
+    `"@signature-params"` line, so that line can make the first component pass
+    the limit.
 12. The key directory is resolved through the cache, see
     [obtaining the key](#obtaining-the-key).
     - The fetch has not finished when the wait budget runs out. Status
@@ -498,12 +563,12 @@ is on by default and is configurable, see
 
 The signature base is built as RFC 9421 section 2.5 sets out. There is one
 line for each covered component, in the order the signer listed them,
-written as the strict RFC 8941 serialisation of the component identifier,
+written as the strict RFC 8941 serialization of the component identifier,
 then a colon and a space, then the value, then a newline. The last line is
 the text `"@signature-params"`, then a colon and a space, then the strict
-serialisation of the `Signature-Input` member's inner list with its
+serialization of the `Signature-Input` member's inner list with its
 parameters in the order the signer sent them. The signature is then
-checked over the ASCII bytes of that text. Strict serialisation matters
+checked over the ASCII bytes of that text. Strict serialization matters
 because a compliant signer builds its base from the strict form whatever
 spacing its header carries, so a verifier that copied the header text as
 sent would wrongly reject a signer whose spacing differs legally from the
@@ -513,17 +578,19 @@ strict form, such as one writing a space after a parameter semicolon.
   unverifiable.
 - A component identifier listed twice has already made the signature
   Invalid at step 4 of the [process](#process), because RFC 9421 section
-  2.1 has each occur only once. An implementation that builds the base by
+  2 has each occur only once. An implementation that builds the base by
   other means MUST still refuse such a list, because RFC 9421 forbids a
   base that is ambiguous.
 - The signature base MUST hold no more than 64 KB, being 65,536 bytes of
   the text above including the `"@signature-params"` line, counted before
-  the base is built: the length is added up as each value is found, and the
-  signature reports Unverified with reason `BaseTooLarge` as soon as it
-  passes the limit, without reading the components after it. An
+  the base is built. That line is counted first, although it comes last in the
+  base. The length of each component's line is then added as its value is found.
+  The signature reports Unverified with reason `BaseTooLarge` as soon as a
+  component that can be rebuilt takes the length past the limit. The components
+  after it are not read. An
   implementation names the limit as a constant with its unit, such as
   `MAX_SIGNATURE_BASE_BYTES`. The limit applies whatever the identifiers
-  are, so it holds for identifiers that differ only in a parameter. The
+  are, so it holds for identifiers that differ only in their `key`. The
   base of a Web Bot Auth signature is a few hundred bytes.
 - A header component named by one of the
   [accepted Evidence](#accepted-evidence) keys is taken from that Evidence.
@@ -535,9 +602,9 @@ strict form, such as one writing a space after a parameter semicolon.
   accepted Evidence is outside the cache keys, the ETag and the Vary
   header.
 - A component that carries the `key` parameter is a named member of a
-  dictionary header, and the value is the strict serialisation of that
+  dictionary header, and the value is the strict serialization of that
   member's value with its parameters. A member with no explicit value
-  serialises as `?1`, which RFC 8941 defines as boolean true.
+  serializes as `?1`, which RFC 8941 defines as boolean true.
   The `key` parameter is read only where written as a String, as section
   2.1.2 of [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.1.2)
   has it name the member. A component whose `key` is of another type names
@@ -546,6 +613,13 @@ strict form, such as one writing a space after a parameter semicolon.
 - The `sf`, `bs` and `tr` parameters ask for a header to be rewritten before
   it is signed, which this Element does not do, so a component carrying any
   of them cannot be rebuilt.
+- A component with a parameter that the Element does not know, or that does not
+  apply to that component, cannot be rebuilt either, so the signature reports
+  Unverified with reason `ComponentUnavailable`. Section 2.5 of
+  [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.5) says "If the
+  component identifier has a parameter that is not understood, produce an
+  error". The `key` parameter, on a header that is a dictionary, is the only
+  one that this Element rebuilds a component with.
 - The `req` parameter names part of a related request, which only arises
   when signing a response, so a request component carrying it cannot be
   rebuilt.
@@ -612,7 +686,7 @@ Requests MUST NOT queue behind a fetch. The behavior is:
   sets. This is what the protocol draft asks for, because a directory that
   fails to resolve MUST NOT throw away a key already held. Where the refresh
   succeeds and the key is gone, the next request reports `UnknownKey`.
-- Keys already held answer for at most one further cache lifetime whilst
+- Keys already held answer for at most one further cache lifetime while
   refreshes keep failing, and then answer no longer. Taking a directory
   offline is how an agent withdraws a key that has been stolen, so keys
   that answered for ever after the directory stopped responding would
@@ -632,22 +706,36 @@ request is made rather than trusted:
   `@` in the authority names a user rather than a host and is a well worn
   way of writing an address that reads as one host and connects to
   another.
-- A fetch MUST connect only to an address that the IANA IPv4 and IPv6
-  Special-Purpose Address Registries do not mark as not globally reachable
-  ([RFC 6890 sections
+- A fetch MUST connect only to an address that the IANA
+  [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/) and
+  [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/)
+  Special-Purpose Address Registries mark as globally reachable or do not list.
+  It MUST NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`).
+  [RFC 6890 sections
   2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2) and
-  [2.2.3](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.3), with
-  globally reachable as [RFC 8190 section
-  2.1](https://www.rfc-editor.org/rfc/rfc8190#section-2.1) defines it), and MUST
-  NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`). An IPv6
-  address that carries an IPv4 address, being an IPv4-mapped,
-  IPv4-compatible, NAT64 (`64:ff9b::/96`, `64:ff9b:1::/48`) or 6to4
-  (`2002::/16`) address, is held to the same rule for the IPv4 address it
-  carries as well. The rule applies to an address written in the URI and
-  to every address a name in it resolves to. The Element resolves the name
-  itself, checks each address it gets, and connects to an address it
-  checked, never resolving the name a second time. Where no address
-  passes, the fetch fails as a refused address.
+  [2.2.3](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.3) list the first
+  entries of the registries, and [RFC 8190 section
+  2.1](https://www.rfc-editor.org/rfc/rfc8190#section-2.1) defines globally
+  reachable. This page describes the IPv4 registry as updated on 8 December 2026,
+  and the IPv6 registry as updated on 9 October 2025.
+- A block whose Globally Reachable column holds anything but True, `N/A` and
+  blank included, is refused. The registries give `N/A` for 6to4 (`2002::/16`)
+  and Teredo (`2001::/32`), and do not say what it means for a fetch. Refusing
+  them is a choice made here. Where one block is inside another, the smaller one
+  decides.
+- An IPv4-compatible (`::/96`) or NAT64 (`64:ff9b::/96`) address is held to the
+  same rule for the IPv4 address it carries as well. An IPv4-mapped address
+  (`::ffff:0:0/96`) written in the URI is refused, and one that a name resolves to
+  is read as the IPv4 address it carries.
+- The rule applies to an address written in the URI and to every address a name in
+  it resolves to. The Element resolves the name itself, checks each address it
+  gets, and connects to an address it checked, never resolving the name a second
+  time. Where no address passes, the fetch fails as a refused address.
+- A client supplied by the caller resolves names and connects by itself, so the
+  Element cannot do either check for it. The caller MUST then apply the same
+  rule in that client, or send the fetches through a proxy that does. Each
+  implementation MUST document this where it documents the client option. The
+  Element still checks an address written in the URI.
 - Redirects MUST NOT be followed on directory and card fetches, and a
   directory or card whose final address is not the address asked for MUST
   be rejected.
@@ -798,7 +886,7 @@ Notes for implementers:
 | **Reason code**      | **Status** | **Meaning**                                                                                          |
 |----------------------|------------|--------------------------------------------------------------------------------------------------------|
 | NoSignature          | Absent     | Neither the `Signature` header nor the `Signature-Input` header was present.                           |
-| Malformed            | Invalid    | One of the two headers was present without the other, one of the three headers could not be read, or a signature named one component identifier more than once. |
+| Malformed            | Invalid    | One of the two headers was present without the other, one of the three headers could not be read, a label was in only one of the two, a member was of the wrong type, or a signature named one component identifier more than once. |
 | TagMismatch          | Invalid    | No signature in the request carried the `web-bot-auth` tag.                                            |
 | MissingParameter     | Invalid    | The signature was missing one of the required `created`, `expires` and `keyid` parameters.             |
 | Expired              | Invalid    | The signature had expired, or it was valid for longer than the configured maximum lifetime.            |
@@ -838,7 +926,7 @@ network call MUST NOT be made while a lock is held.
 
 | **Parameter**                  | **User configurable** | **Optional** | **Default**             | **Notes**                                                                                                                       |
 |--------------------------------|-----------------------|--------------|-------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| HTTP client                     | yes                   | yes          | one owned by the Element | The client that key directories, agent cards and registries are fetched with. A client the Element makes for itself does not follow redirects. A client supplied by the caller is not disposed of by the Element and is used exactly as it was given. |
+| HTTP client                     | yes                   | yes          | one owned by the Element | The client that key directories, agent cards and registries are fetched with. A client the Element makes for itself does not follow redirects. A client supplied by the caller is not disposed of by the Element and is used exactly as it was given, so the caller MUST meet the [rule for addresses](#obtaining-the-key) in it. |
 | Cache size                      | yes                   | yes          | 1000                    | The number of key directories held in the cache.                                                                                 |
 | Cache lifetime                  | yes                   | yes          | 24 hours                | How long a fetched key directory is reused for. This matches the `max-age` the drafts recommend a directory is served with.       |
 | Negative cache lifetime         | yes                   | yes          | 5 minutes               | How long a failed fetch is remembered for.                                                                                       |

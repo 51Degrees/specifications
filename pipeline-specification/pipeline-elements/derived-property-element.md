@@ -125,7 +125,10 @@ Element after that group.
 Nothing is lost, because a source Property that has not been written by
 the time the Element runs is a source Property that cannot be read, which
 the one rule below already answers. The derived Property has no value and
-the message names the Property that was missing. Where a request carries
+the message names the Property that was missing. The one exception is a source
+Property that another Flow Element changes later, as the
+[Agent Signature Element](agent-signature-element.md#where-the-element-goes-in-the-pipeline)
+changes `IsCrawler`, because its earlier value can be read. Where a request carries
 no Element Data at all under a key the Pipeline check confirmed, the
 Element also logs an error once, as
 [Logging and exposed metadata](#logging-and-exposed-metadata) says.

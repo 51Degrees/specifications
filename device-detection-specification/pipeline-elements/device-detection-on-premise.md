@@ -158,6 +158,9 @@ other Pipeline API features.
   - The Element Data MAY keep a value once it has been read, so that a
     second request for the same Property does not call the native code
     again.
+  - A value that another Flow Element has written, as the
+    [Agent Signature Element](../../pipeline-specification/pipeline-elements/agent-signature-element.md#what-the-element-writes)
+    writes `IsCrawler`, is given in place of the one in `ResultsHash`.
 
 [^3]: Note the effect that
 holding the "un-managed" memory references (i.e. memory references that
