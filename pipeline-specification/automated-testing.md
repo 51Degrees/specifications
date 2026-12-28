@@ -443,6 +443,7 @@ Engine's Properties include `IsCrawler` unless the line says otherwise:
   - `2002:808:808::1` (6to4) and `2001::1` (Teredo), in blocks marked `N/A`
   - `192.88.99.1`, in a block with a blank mark
   - `224.0.0.1`, a multicast address
+  - `fec0::1`, a site-local address
   - `64:ff9b::a00:1` (NAT64) and `::a00:1` (IPv4-compatible), which carry
     `10.0.0.1`
 - check that a fetch takes `192.0.0.9`, which is marked True inside a block
@@ -486,10 +487,11 @@ Engine's Properties include `IsCrawler` unless the line says otherwise:
   `DataFileUpgradeRequired`, where the Engine's metadata lists `IsCrawler` or its
   Element Data has a typed accessor for it
 - check, with a Resource Key that includes `IsCrawler`, a request with a Web Bot
-  Auth signature after the request for the key's Properties failed. The Element
-  writes nothing and causes no fetch. A read of `IsCrawler` gives the value in the
-  cloud response, or `CloudRequestFailed` where the response has none. Once the
-  Properties have loaded, a further such request gives `IsCrawler` true
+  Auth signature while the request for the key's Properties fails, the Engine's own
+  retry included. The Element writes nothing, and the only fetch is that retry.
+  A read of `IsCrawler` gives the value in the cloud response, or
+  `CloudRequestFailed` where the response has none. Once the Properties have
+  loaded, a further such request gives `IsCrawler` true
 - check, with an on-premise Device Detection Engine, that every way of reading
   `IsCrawler` gives the value the Element set
 - check that, in a Pipeline with no Device Detection Engine, the Element
@@ -583,3 +585,32 @@ Things to check:
   with the Cloud Request Engine, usage sharing, and the JavaScript Builder
 - check that two requests that differ in one of the two parameters have different
   ETags
+
+### Evidence that is not sent, and values that were lost
+
+- check, in a cloud request and in usage sharing, that a `referer` is cut at the first
+  `?` or `#`, with either one first, and that `authorization`,
+  `proxy-authorization`, and `referer` have the same rule after another prefix, such
+  as `server.authorization`
+- check that a key the Cloud Request Engine never sends is not in its accepted
+  Evidence where the server lists it, and that two requests that differ only in such
+  a value share one cached result
+- check that a request with a value that is accepted and not in the Evidence is
+  processed whatever its `If-None-Match` header, and has no ETag
+
+### AgentSignature, an empty query and the size of a key
+
+With a signature that covers `@target-uri` and an empty `server.request-query`:
+
+- one made without a `?` reports Verified
+- one made with a `?` reports Unverified with reason `ComponentUnavailable`, and causes
+  no second fetch
+- one that matches neither reports Invalid with reason `SignatureMismatch`
+- one whose base is past 64 KB only with the `?`, and that does not match without it,
+  reports Unverified with reason `ComponentUnavailable`
+
+With an RSA key:
+
+- one of 2,048 bits and one of 8,192 bits can each check a signature
+- one of 2,047 bits and one of 8,193 bits report Invalid with reason
+  `SignatureMismatch`

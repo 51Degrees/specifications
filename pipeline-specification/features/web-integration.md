@@ -181,22 +181,33 @@ over a connection, i.e. it was received by a web server or framework.
 | Came over a connection, and the server cannot tell which | Empty                   | As the list above has it |
 | Came over no connection                                  | Left out                | Left out                 |
 
-`server.request-scheme` is the scheme that the web server or framework reports
-for the connection. The integration MUST NOT read it from a header, or from a
-request target that is a full address. If the server only flags TLS when it is
-present, no flag means `http`.
+`server.request-scheme` is the scheme of the connection itself. The integration
+MUST NOT read it from a header, or from a request target that is a full address.
+Some frameworks have a proxy setting that replaces the scheme they report with
+the one from a header, such as ProxyFix, `UseForwardedHeaders` or
+`RemoteIpValve`. The integration MUST use the scheme from before that, as
+long as it can still be read. If the server only flags TLS when it is present, no
+flag means `http`.
 
-An empty value is only for servers known to give no TLS information at all. The
-integration MUST supply it in that case and MUST NOT take the scheme from
-anything else. Flow Elements then treat the scheme as not known, and don't fall
-back to `header.protocol`. (Our own choice, there is no RFC for this case)
+An empty value is only for servers known to give no TLS information at all, or
+where the integration can tell that the scheme was replaced and the original is
+gone. It MUST supply the empty value in those cases and MUST NOT take the scheme
+from anything else. Flow Elements then treat the scheme as not known, and don't
+fall back to `header.protocol`. (Our own choice, there is no RFC for this case)
+
+If the integration can't tell whether the scheme was replaced then it passes on
+the one it has. Sites like that, or on a server with no TLS information, have to
+set the [fixed
+scheme](../pipeline-elements/agent-signature-element.md#configuration-options)
+for signatures that cover the scheme.
 
 The integration and the Pipeline MUST keep the empty value, i.e. not treat it as
 a missing key. The two have different cache keys and ETags.
 
 Some integrations are also called without a request, e.g. from the command line.
 To tell if there is one they MUST look for something only a request has, such as
-a method or headers. The peer address alone is not that, and nor is TLS.
+a method or headers. The peer address alone is not enough, and a missing
+sign of TLS says nothing either.
 
 `server.request-scheme` and `header.protocol` MUST both be left out if there is
 no connection. The integration MUST NOT default them, but does keep a
@@ -405,15 +416,19 @@ Evidence, and when a Flow Element does not yet know which Evidence it accepts.
 
 The ETag depends on the Evidence alone, so a request whose 'If-None-Match'
 header matches the ETag gets the same status code when processing would record
-errors as at any other time. As
-[RFC 9110 section 13.1.2](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2)
-requires, the answer is a 304 status code (Not Modified) to a GET or HEAD
-request and a 412 status code (Precondition Failed) to any other method, such
-as a POST to the JSON endpoint. So a browser that holds a good response to a
-GET request keeps it through an outage. The exception is while a Flow Element
-does not yet know which Evidence it accepts, because the ETag cannot be
-calculated then, so no 'If-None-Match' header matches and the request is
-processed.
+errors as at any other time. As [RFC 9110 section
+13.1.2](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2) requires, the
+answer is a 304 status code (Not Modified) to a GET or HEAD request and a 412
+status code (Precondition Failed) to any other method, such as a POST to the
+JSON endpoint. So a browser that holds a good response to a GET request keeps it
+through an outage. There are two cases where no 'If-None-Match' header matches
+and the request is processed:
+
+- A Flow Element does not yet know which Evidence it accepts, so the ETag cannot
+  be calculated.
+- The request carried a value whose key the Pipeline accepts, but the value is
+  not in the Evidence. An ETag made from the rest could match one made from all
+  of it.
 
 A 304 response has no content, and MUST carry each of the Cache-Control, Vary
 and ETag headers, and the Content-Location, Date and Expires headers, that a 200

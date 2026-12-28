@@ -220,9 +220,9 @@ the sender. Take `Forwarded` for example. If the gateway passes it on without
 writing to it then the last element is the sender's own.
 
 A public site (i.e. one that a browser can reach) MUST NOT turn the option on,
-even if it is behind a gateway. The safe way to do this is with the [fixed
-scheme](#configuration-options). If the gateway takes HTTPS and calls the site
-over HTTP then set it to `https`.
+even if it is behind a gateway. Use the [fixed scheme](#configuration-options)
+there instead. If the gateway takes HTTPS and calls the site over HTTP then set
+it to `https`.
 
 If this isn't done, the scheme will be the one that the gateway connected with
 (`http`, from `server.request-scheme`). A signature that was made for `https`
@@ -419,9 +419,9 @@ signature value for the message signature identified by the label", so a
 or `sig1=abc`, is not a signature for that label, and a tagged signature
 input with only such a member does not count.
 
-The Evidence is read as the [process](#process) reads it, so where
-forwarded Evidence is trusted and the request holds `query.signature` or
-`query.signature-input`, the `query.` keys are read.
+The Evidence is read as the [process](#process) reads it. If forwarded Evidence
+is trusted and the request holds a `query.signature` or `query.signature-input`
+that is not empty, the `query.` keys are read.
 
 Whether the signature checks out does not matter. The Element sets
 `IsCrawler` for a request that carries a Web Bot Auth signature whatever
@@ -437,6 +437,7 @@ not set `IsCrawler` for them:
 - A request with no `Signature` and no `Signature-Input` header, which
   reports Absent.
 - A request with one of the two headers and not the other.
+- A request that reports Unverified with reason `ForwardedNotTrusted`.
 - A request whose `Signature` or `Signature-Input` header cannot be read,
   since no signature can be found in it.
 - A request whose signatures all carry another tag or none, being HTTP
@@ -450,27 +451,27 @@ not set `IsCrawler` for them:
 
 ### What the Element writes
 
-Where the request carries a Web Bot Auth signature, the Element sets
-`IsCrawler` to true, with a value, in the `device` Element Data, whatever
-Device Detection set it to. It MUST do so only where Device Detection has loaded
+If the request carries a Web Bot Auth signature then the Element sets
+`IsCrawler` to true, with a value, in the `device` Element Data, whatever Device
+Detection set it to. It MUST only do this if Device Detection has loaded
 [Property metadata](../features/properties.md#property-metadata) that lists
-`IsCrawler` as available. That leaves out Property names, a Resource Key, or a
-data file without `IsCrawler`, and metadata that is not loaded. The Element judges
-this for each request, when it runs, and its check MUST NOT cause the metadata to
-be fetched, because the visitor's request would wait for it. Where the condition
-does not hold, the Element writes nothing. A read of `IsCrawler` then gives what
-Device Detection wrote, or, where it wrote no value, the reason that
-[properties](../features/properties.md#deciding-the-reason) has. The Element
-does not set `IsCrawler` where it runs
-[in a parallel group](#where-the-element-goes-in-the-pipeline). It changes no
-other Property of that Element Data. Where the request carries no Web Bot Auth
-signature, the Element does not write the `device` Element Data at all, so
-`IsCrawler` is what Device Detection set.
+`IsCrawler` as available. This rules out Property names, a Resource Key and data
+files without `IsCrawler`. Metadata that is not loaded doesn't count. The check
+is made for each request when the Element runs. It MUST NOT cause the metadata
+to be fetched, because the visitor's request would wait for it.
 
-On the same condition, the Element sets `IsCrawler` in a `device` Element Data
-that holds no values. There is one after a cloud request that failed, and after a
-response with no portion for Device Detection. A read of `IsCrawler` after that
-gives the value the Element set, and not one from a
+If there's no such metadata then the Element writes nothing. `IsCrawler` is then
+what Device Detection wrote or, if it wrote no `IsCrawler`, has the reason from
+[properties](../features/properties.md#deciding-the-reason). The Element also
+doesn't set it when running [in a parallel
+group](#where-the-element-goes-in-the-pipeline). No other Property of that
+Element Data is changed, and if there is no Web Bot Auth signature then the
+Element does not write to it at all.
+
+If that metadata is loaded, the Element also sets `IsCrawler` in a `device`
+Element Data that holds no values. There is one after a cloud request that
+failed, and after a response with no portion for Device Detection. A read of
+`IsCrawler` after that gives the value the Element set, and not one from a
 [results instance](../features/thread-safety.md#results-instances).
 
 Where the Flow Data holds no `device` Element Data, because the Pipeline
@@ -673,8 +674,10 @@ then treat it as if it wasn't sent (see section 3.2 of [RFC
     [algorithms](#algorithms). Where the algorithm is not one the Element
     verifies, status **Unverified**, reason `UnsupportedAlgorithm`.
 14. The signature base is checked against the key. A signature that does
-    not check out gives status **Invalid**, reason `SignatureMismatch`. A
-    signature that checks out gives status **Verified**, reason `Verified`.
+    not check out gives status **Invalid**, reason `SignatureMismatch`, except
+    where the rule for an empty query under [rebuilding the signature
+    base](#rebuilding-the-signature-base) says otherwise. A signature that checks
+    out gives status **Verified**, reason `Verified`.
 
 Once the key directory has been read, the purpose and the agent card
 Properties are populated whatever the later steps decide, so a signature
@@ -805,16 +808,18 @@ strict form, such as one writing a space after a parameter semicolon.
   of them cannot be rebuilt.
 - A component with a parameter that the Element does not know, or that does not
   apply to that component, cannot be rebuilt either, so the signature reports
-  Unverified with reason `ComponentUnavailable`. Section 2.5 of
-  [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.5) says "If the
+  Unverified with reason `ComponentUnavailable`. Section 2.5 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.5) says "If the
   component identifier has a parameter that is not understood, produce an
-  error". The `key` parameter, on a header that is a dictionary, is the only
-  one that this Element rebuilds a component with.
+  error". The only parameter that this Element rebuilds a request component with
+  is `key`, on a header that is a dictionary. In the signature over a directory
+  response, the only parameter is `req`, on `@authority`.
 - The `req` parameter names part of a related request, which only arises
   when signing a response, so a request component carrying it cannot be
   rebuilt.
 - `@authority` is built from `header.host` as in section 2.2.3 of [RFC
-  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.3).
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.3). An IPv6 address
+  keeps its square brackets.
 - `header.host` has the authority of the request, but without the user if there
   is one. See section 3.2.2 (and 3.3) of [RFC
   9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) for HTTP/1.1, and
@@ -838,7 +843,7 @@ strict form, such as one writing a space after a parameter semicolon.
   one from the trusted gateway (sections
   [4](https://www.rfc-editor.org/rfc/rfc7239#section-4) and 8.1 of RFC 7239). If
   it doesn't have a `proto` then an earlier element MUST NOT be read to find
-  one.
+  one. With nothing but empty elements the whole header counts as empty.
 - An error in any element means that `Forwarded` can't be parsed. The grammar is
   in section 4 of [RFC 7239](https://www.rfc-editor.org/rfc/rfc7239#section-4)
   and section 5.6 of [RFC
@@ -902,6 +907,20 @@ strict form, such as one writing a space after a parameter semicolon.
 - `@target-uri` is assembled from the scheme, `@authority` (so without an empty
   or default port), the path and the query (section 2.2.2 of [RFC
   9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.2)).
+- An empty `server.request-query` can mean that there was no query, or that the
+  target ended in a bare `?`. These can't be assumed to be the same address
+  (section 6.2.3 of [RFC
+  3986](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.3)). Build
+  `@target-uri` without the `?` first. If a signature that covers it doesn't
+  match then it MUST be checked again with a `?` at the end of `@target-uri`,
+  without a fetch. A match the second time is Unverified with reason
+  `ComponentUnavailable`, because the Evidence doesn't say if the `?` was there.
+  No match is Invalid with reason `SignatureMismatch`.
+- If the first check doesn't match but the `?` would take the signature base
+  past 64 KB, then there is no second check. The result is also Unverified with
+  reason `ComponentUnavailable`. If the base is already past 64 KB without the
+  `?` then it's `BaseTooLarge` before any check, like any other signature.
+- `@query` is `?` for both, so it is not affected.
 - See [web integration](../features/web-integration.md#populating-evidence) for
   the Evidence keys used here. The three `server.request-` ones above have the
   request line byte for byte. If the Evidence does not have all three
@@ -1064,9 +1083,8 @@ writes both, so keyed on the address alone a request naming a real agent's
 key address under the wrong type would cache a failure that then answers
 the real agent's requests for the negative cache lifetime.
 
-The cache MUST be bounded, because a sender chooses the `Signature-Agent`
-value and could otherwise fill memory by naming a different agent on every
-request. The bound is a least recently used cache of a configurable size.
+The cache MUST be bounded. It is a least recently used cache of a configurable
+size.
 
 Requests MUST NOT queue behind a fetch. The behavior is:
 
@@ -1115,14 +1133,15 @@ request is made rather than trusted:
   [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/) and
   [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/)
   Special-Purpose Address Registries mark as globally reachable or do not list.
-  It MUST NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`).
-  [RFC 6890 sections
-  2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2) and
+  It MUST NOT connect to a multicast address (`224.0.0.0/4`, `ff00::/8`). It
+  MUST NOT connect to a site-local address (`fec0::/10`) either, which [RFC
+  3879](https://www.rfc-editor.org/rfc/rfc3879#section-4) deprecates. [RFC 6890
+  sections 2.2.2](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.2) and
   [2.2.3](https://www.rfc-editor.org/rfc/rfc6890#section-2.2.3) list the first
   entries of the registries, and [RFC 8190 section
   2.1](https://www.rfc-editor.org/rfc/rfc8190#section-2.1) defines globally
-  reachable. This page describes the IPv4 registry as updated on 8 December 2026,
-  and the IPv6 registry as updated on 9 October 2025.
+  reachable. This page describes the IPv4 registry as updated on 8 December
+  2026, and the IPv6 registry as updated on 9 October 2025.
 - A block whose Globally Reachable column holds anything but True, `N/A` and
   blank included, is refused. The registries give `N/A` for 6to4 (`2002::/16`)
   and Teredo (`2001::/32`), and do not say what it means for a fetch. Refusing
@@ -1141,9 +1160,10 @@ request is made rather than trusted:
   rule in that client, or send the fetches through a proxy that does. Each
   implementation MUST document this where it documents the client option. The
   Element still checks an address written in the URI.
-- Redirects MUST NOT be followed on directory and card fetches, and a
-  directory or card whose final address is not the address asked for MUST
-  be rejected.
+- Redirects MUST NOT be followed on directory and card fetches, and a directory
+  or card whose final address is not the address asked for MUST be rejected. The
+  second rule is also for a client supplied by the caller, whether or not that
+  client follows redirects.
 - The response body is read against a configurable size limit, and a body
   longer than the limit makes the fetch fail. The documents are small,
   and the address they are read from is chosen by whoever sent the
@@ -1307,15 +1327,19 @@ Notes for implementers:
   6.2.1 and 6.3.1 of [RFC
   7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1) or section 2 of
   [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037#section-2) can't be read.
+  So `kty` (and `crv`, unless it's an RSA key) has to be there in the right
+  letter case, `x` and `y` have to be the right length (32 bytes for the `x` of
+  Ed25519, see section 5.1.5 of [RFC
+  8032](https://www.rfc-editor.org/rfc/rfc8032#section-5.1.5)), and `n` can't
+  start with a zero byte.
 - RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
   3.3.4 specifies, not a DER encoding.
-- An RSA key whose modulus is shorter than 2,048 bits MUST count as a key
-  the implementation cannot read.
-- A key the implementation cannot read MUST count as a signature that did
-  not check out, because a signature that cannot be checked has not been
-  checked.
+- An RSA key whose modulus is shorter than 2,048 bits or longer than 8,192 bits
+  MUST count as a key the implementation cannot read.
+- A key the implementation cannot read MUST count as a signature that did not
+  check out (Invalid with reason `SignatureMismatch`).
 
 ### Statuses
 

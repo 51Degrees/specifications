@@ -52,7 +52,7 @@ included). In short:
 
 - email address and its salt
 - the request's credentials, path and query string
-- query string of the referer
+- query string and fragment of the referer
 - cookies the site sets for itself, and parameters the Pipeline doesn't use
 - eight `query.` keys that describe a request, listed in [Passing Evidence
   on](../features/advertize-accepted-evidence.md#passing-evidence-on)
@@ -63,9 +63,10 @@ when all Evidence is shared:
 
 - `id.email`, which is a raw email address.
 - `id.salt`, which is the salt used to make hashed email identifiers.
-- `header.authorization` and `header.proxy-authorization`, the credentials of
-  the request ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2)
-  sections 11.6.2 and 11.7.2).
+- `authorization` and `proxy-authorization` (e.g. `header.authorization`), the
+  credentials of the request ([RFC
+  9110](https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2) sections 11.6.2
+  and 11.7.2).
 - `request-query`, which is the whole query string. Sharing it would undo the
   rules for query string parameters below.
 - `request-path`, which is the path of the request. Sharing it makes each page
@@ -79,8 +80,9 @@ when all Evidence is shared:
   Evidence under the rules below, and no other cookie is shared through the
   header.
 
-`header.referer` is shared without its query string (everything from the first
-`?`).
+A `referer`, e.g. `header.referer`, MUST only be shared up to the first `?` or
+`#`. The rest is the query string or fragment of another page's address. Match
+the name as for the names above.
 
 So `query.id.email`, `server.request-path` and `header.cookie` are never shared, while
 `query.valid.email` is an ordinary query string parameter, which the rule for

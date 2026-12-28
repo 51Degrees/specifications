@@ -49,8 +49,8 @@ Omitted keys still count towards the cache keys and the ETag.
 Note that acceptance is decided by the list or filter function
 [above](#flow-elements), not by the published list. To find out if a key is
 accepted, an implementation MUST ask the Pipeline and MUST NOT rely on the
-published list, e.g. when adding Evidence from a web request, building a cache
-key or calculating the ETag.
+published list. This is for adding Evidence from a web request, building a cache
+key and calculating the ETag.
 
 ### Passing Evidence on
 

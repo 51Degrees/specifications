@@ -61,6 +61,12 @@ Evidence keys that they make use of.
 You will need to use this to build a list of the relevant Evidence keys
 and values that are present in the Flow Data.
 
+Engines that send Evidence to a remote server MUST build the key from the
+accepted Evidence that they send. What the [Cloud Request
+Engine](../pipeline-elements/cloud-request-engine.md#processing) leaves out of
+its request is not relevant Evidence. If only part of a value is sent, e.g. for a
+`referer`, then only that part is in the key.
+
 Other considerations when creating keys:
 
 - Cache keys MUST always be generated deterministically. This means
