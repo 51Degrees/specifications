@@ -310,6 +310,9 @@ ShareUsage:
   Evidence not shared and a blocked HTTP headers list that leaves out Cookie,
   and that a cookie whose name starts with `51D_`, in any letter case, is
   shared
+- check that a sealed Human Confidence result, `humanconfidence`, and its page
+  id, `humanconfidencepage`, are never shared under any prefix or in any letter
+  case, even when all Evidence is shared and a Flow Element accepts them
 - check operation of SessionID
 - check operation on shut down
 - check that ShareUsage does not impose an undue burden on performance

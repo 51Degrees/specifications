@@ -422,7 +422,6 @@ therefore leave out of the request:
   `query.humanconfidence` and a Flow Element in the Pipeline accepts it. The
   remote server needs it to redeem a
   [sealed Human Confidence result](../features/human-confidence.md#redeeming-through-the-json-call).
-- `humanconfidencepage`, matched as the whole key or after a `.`.
 - Any key whose prefix is `query.`, which carries both query string and form
   parameters, unless its field starts with `51D_` or a Flow Element in the
   Pipeline accepts it, as
