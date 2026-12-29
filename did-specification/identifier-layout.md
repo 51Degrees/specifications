@@ -341,6 +341,10 @@ existing identifier a different answer.
 The Terms says which terms document the identifier was created under, so
 that the terms travel with the identifier instead of alongside it.
 
+The remote server is a party to those terms as `51degrees.com`, whichever
+host it is reached at, so that is the domain a terms document list names for
+it.
+
 The byte is an index into the table below and is not a version number. An
 index is used so that a later document can live at any address, rather than
 only at an address this specification could compose from a number.
