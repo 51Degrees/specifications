@@ -14,20 +14,27 @@ Each card is indexed by its `jwks_uri`. When a signature of type `directory` or
 Properties](agent-signature-element.md#element-data) are populated from that
 card. Nothing else is.
 
+See the element's page for [how to configure
+them](agent-signature-element.md#configuration-options), [when they are first
+read](agent-signature-element.md#start-up-activity), and [which cards are
+rejected](agent-signature-element.md#the-agent-card-and-registries). A card never
+changes the status of a signature.
+
 Cards fetched for a member of type `cimd` are not part of this. They are kept
 with their keys in the key directory cache, for the cache lifetime.
 
 ## Reading a registry
 
-A registry and its cards are read together, but each has a fetch timeout of its
-own. How this works will depend on the language:
+A registry and its cards are read together, but the registry and every card in it
+each get a fetch timeout of their own. How this works will depend on the language:
 
 - If the language can read the registries in the background, a request only
   waits for its card within the first fetch timeout of the read, and never past
   its own wait budget. The read carries on to the end of the list. It only stops
   early if a fetch is still running after its time limit, and then logs the
-  cards that are left. The read MUST NOT use up any of the Element's slots for
-  key directory fetches.
+  cards that are left. An implementation MAY allow the fetch one more second to
+  close first. The fetch has still failed then, and the read still stops. The
+  read MUST NOT use up any of the Element's slots for key directory fetches.
 - If a fetch can only run while a request waits on it, the timeout counts the
   time that requests have waited on that registry or card. If requests don't
   wait at all (a wait budget of 0) then it is part of the time between two

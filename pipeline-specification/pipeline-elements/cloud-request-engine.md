@@ -180,6 +180,11 @@ Engine advertises to the Pipeline, for example for the web `Vary` header, and
 it does not limit the Evidence the Engine sends, as
 [Processing](#processing) says.
 
+The Engine MUST leave out of its accepted Evidence the keys that
+[Processing](#processing) always leaves out of the request, no matter which Flow
+Element accepts them, even if the server lists them. The page id,
+`humanconfidencepage`, is the exception, because the Engine reads it itself.
+
 The Engine will make a request to its remote server to get this information.  The Engine
 resolves it when it is built, retrying on first use only after a transient failure, see the
 [start-up activity](#start-up-activity).
@@ -405,9 +410,12 @@ list, being every key for which the usage sharing filter function always returns
 false, even when all Evidence is shared. Matching is case-insensitive here too.
 The Engine MUST therefore leave out of the request:
 
-- `header.cookie`, the Cookie header of the request.
-- `header.authorization` and `header.proxy-authorization`.
-- The query string of `header.referer`. The rest of its value is sent.
+- `header.cookie`, the Cookie header of the request, matched as the whole key or
+  after a `.`.
+- `authorization` and `proxy-authorization`, matched as the whole key or after a
+  `.`, such as `header.authorization`.
+- Everything from the first `?` or `#` in a `referer`, such as `header.referer`.
+  The rest of its value is sent.
 - Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
