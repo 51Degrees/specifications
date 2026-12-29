@@ -82,6 +82,43 @@ Each Element MUST:
 - Expose the string Data Key that is used to identify its Element Data
   within Flow Data.
 
+#### Package name and version
+
+A Flow Element can say which package it is from:
+
+- `package_name` is the name that the package is published under, as the
+  package manager of the language knows it. For a Rust crate it's the name of
+  the crate.
+- `package_version` is the version of that package as the package manager gives
+  it, e.g. `4.5.2`.
+
+These two names are reserved in every language, written the way the language
+writes them (`getPackageName` in Java, `PackageName` in .NET and Go). Both MUST be
+public and documented.
+
+Every Flow Element from a 51Degrees package MUST have both. That's a package that
+51Degrees publishes. Go by what only its publisher can set if there is something
+like that, e.g. the Maven group or
+`github.com/51Degrees/`. How the name starts isn't enough on its own, because
+others can use the same start. If the language has a way to look the two
+up, such as the NuGet id in an assembly or the `package.json` of a module, then
+they SHOULD come from there and not be typed in again.
+
+A Flow Element from any other package has no value for either, also if it extends
+a 51Degrees class or gets a default from a 51Degrees interface. The author can
+add values, but doesn't need to.
+
+Adding the two to a language MUST NOT stop customers' own Flow Elements from
+building or running. So if an interface can't have default methods, they go on
+the base class, or on another interface that a Flow Element can choose to
+implement. The only exception is a Flow Element that already has something else
+with one of these names.
+
+The two are only read if usage sharing is enabled, for the records that carry the
+[invariant values](pipeline-elements/usage-sharing-element.md#invariant-values).
+Those are the first record and then a record about once an hour, not every record.
+Nothing else reads them, and the documentation of both MUST say so.
+
 ### Flow Element builder
 
 It is highly RECOMMENDED that Flow Elements have some associated

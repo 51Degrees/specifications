@@ -356,6 +356,11 @@ Platform element, and is otherwise the same.
   MUST be written for every 51Degrees package in use, being the package that
   holds the Pipeline, the package that holds each FlowElement in the Pipeline,
   and every 51Degrees package those depend on. Each package is written once.
+  The package of a FlowElement is its [package name and
+  version](../conceptual-overview.md#package-name-and-version), which also says what
+  a 51Degrees package is. Every FlowElement is asked, the ones in a parallel group
+  too. Other packages MUST NOT be written, so what customers give for their own
+  FlowElements is not shared, unless they give the name of a 51Degrees package.
   The `Name` attribute is the name the package is published under, as its
   language's package manager knows it (for example a NuGet package id, an npm
   package name, a Maven group and artifact id, a Go module path or a crate
