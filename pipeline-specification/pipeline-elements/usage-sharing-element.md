@@ -5,28 +5,31 @@ feature.
 
 ## Accepted Evidence
 
-The Usage Sharing Element MUST NOT accept any Evidence. Its
-[accepted Evidence](../features/advertize-accepted-evidence.md) is empty, so it
-never adds a key to the Evidence a Pipeline accepts. The features that are
-built from a Pipeline's accepted Evidence, being [caching](../features/caching.md)
-and the ETag and Vary headers of the
-[client-side endpoints](../features/web-integration.md#cache-header-detail),
-therefore never depend on it. Usage sharing collects what it sees in order to
-share it, and none of it changes a result, so none of it belongs in a cache key
-or an ETag.
+The Usage Sharing Element MUST NOT accept any Evidence. Its [accepted
+Evidence](../features/advertize-accepted-evidence.md) is empty, so it never adds
+a key to the Evidence a Pipeline accepts. The features that are built from a
+Pipeline's accepted Evidence, being [caching](../features/caching.md) and the
+ETag and Vary headers of the [client-side
+endpoints](../features/web-integration.md#cache-header-detail), therefore never
+depend on it. Usage sharing collects what it sees in order to share it, and none
+of it changes a result, so none of it belongs in a cache key or an ETag.
+
+The element does not add to the Vary header.
 
 It shares instead what it finds, from two places:
 
 - every Evidence value in the Flow Data, and
-- every header other than Cookie, every cookie whose name starts with `51D_`,
-  every query string or form parameter whose name starts with `51D_` or that a
-  Flow Element in the Pipeline accepts, and every session value whose name
-  starts with `51D_`, of the web request, with its client IP address, its
-  protocol and the method of its request line, when the web
-  integration supplies the request as
-  `server.http-request` (see
-  [Populating Evidence](../features/web-integration.md#populating-evidence)).
-  This is how a header that no other Flow Element accepts is still shared.
+- the following from the web request, when the web integration supplies it as
+  `server.http-request` (see [Populating
+  Evidence](../features/web-integration.md#populating-evidence)):
+  - all headers that are not [left out](#what-is-never-shared), even if no other
+    Flow Element accepts them
+  - cookies whose name starts with `51D_`, and session values likewise
+  - query string and form parameters if the name starts with `51D_` or a Flow
+    Element in the Pipeline accepts them, less the [eight keys that are never
+    passed on](../features/advertize-accepted-evidence.md#passing-evidence-on)
+  - client IP address, protocol and (if there is a request line) the method
+
   [Shared Evidence](#shared-evidence) gives the rules in full, including the
   block list for headers and the option to share all Evidence.
 
@@ -42,12 +45,28 @@ Evidence, for example `header.user-agent` for its User-Agent header,
 `server.client-ip` for its client IP address and `header.protocol` for its
 protocol.
 
+#### What is never shared
+
+Some Evidence is never shared, whatever the configuration (sharing all Evidence
+included). In short:
+
+- email address and its salt
+- the request's credentials, path and query string
+- query string and fragment of the referer
+- cookies the site sets for itself, and parameters the Pipeline doesn't use
+- eight `query.` keys that describe a request, listed in [Passing Evidence
+  on](../features/advertize-accepted-evidence.md#passing-evidence-on)
+
 The filter function MUST return false (i.e. not shared) for these keys,
 matched as the whole key or after a `.`, whatever the configuration and even
 when all Evidence is shared:
 
 - `id.email`, which is a raw email address.
 - `id.salt`, which is the salt used to make hashed email identifiers.
+- `authorization` and `proxy-authorization` (e.g. `header.authorization`), the
+  credentials of the request ([RFC
+  9110](https://www.rfc-editor.org/rfc/rfc9110#section-11.6.2) sections 11.6.2
+  and 11.7.2).
 - `request-query`, which is the whole query string. Sharing it would undo the
   rules for query string parameters below.
 - `request-path`, which is the path of the request. Sharing it makes each page
@@ -63,6 +82,10 @@ when all Evidence is shared:
 - `humanconfidence` and `humanconfidencepage`, which are a
   [sealed Human Confidence result](../features/human-confidence.md#when-humanconfidence-arrives-sealed)
   and the page it belongs to. Both are for the server that served the page.
+
+A `referer`, e.g. `header.referer`, MUST only be shared up to the first `?` or
+`#`. The rest is the query string or fragment of another page's address. Match
+the name as for the names above.
 
 So `query.id.email`, `server.request-path` and `header.cookie` are never shared, while
 `query.valid.email` is an ordinary query string parameter, which the rule for
@@ -91,6 +114,11 @@ the Pipeline uses when a Flow Element in the Pipeline accepts it, as that Flow
 Element's list of keys or its filter function says
 ([Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)).
 The Usage Sharing Element accepts no Evidence, so it adds no key of its own.
+
+It MUST also return false for the eight `query.` keys in [Passing Evidence
+on](../features/advertize-accepted-evidence.md#passing-evidence-on), whichever
+Flow Element accepts them. Applies to keys from the Evidence and from
+`server.http-request`.
 
 The `query.` prefix carries both the parameters of the query string and the
 form parameters of a POST request body
@@ -593,8 +621,8 @@ SHOULD be logged.
 |-----------------------------------|-----------------------|--------------|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | Included query string parameters  | yes                   | yes          | none, as it has no effect                                                    | Deprecated, and has no effect. A query string or HTTP form parameter is shared only when its name starts with `51D_` or the Pipeline uses it (see [shared Evidence](#shared-evidence)). |
 | Share all query string parameters | yes                   | yes          | none, as it has no effect                                                    | Deprecated, and has no effect. Setting it shares no query string or HTTP form parameter that would not otherwise be shared. |
-| Share all Evidence                | yes                   | yes          | false                                                                        | If this flag is set, all Evidence values will be shared, apart from the keys that are never shared, which include every cookie whose name does not start with `51D_` and every query string or HTTP form parameter whose name does not start with `51D_` and which the Pipeline does not use. |
-| Blocked HTTP headers              | yes                   | yes          | All HTTP headers are shared except `Cookie`                                  | Allows the user to exclude specific HTTP headers that they do not want to share.                                             |
+| Share all Evidence                | yes                   | yes          | false                                                                        | If this flag is set, all Evidence values will be shared, apart from [what is never shared](#what-is-never-shared). |
+| Blocked HTTP headers              | yes                   | yes          | All HTTP headers are shared except those that are [never shared](#what-is-never-shared) | Allows the user to exclude specific HTTP headers that they do not want to share.                                             |
 | Ignore Flow Data Evidence filter  | yes                   | yes          | not set                                                                      | Allows the user to block a request from being shared if the specified criteria are met.                                      |
 | Share percentage                  | yes                   | yes          | 1.0                                                                          | Used to set the approximate proportion of requests that will be shared. A value of 1 means that 100% of requests are shared. |
 | Minimum entries per message       | yes                   | yes          | 50                                                                           | The number of requests that must be queued before a message is started. A message holds from this to twice this number.        |

@@ -61,6 +61,15 @@ Evidence keys that they make use of.
 You will need to use this to build a list of the relevant Evidence keys
 and values that are present in the Flow Data.
 
+The cache key MUST include the Evidence keys of all the Flow Elements whose output
+is in the cache.
+
+Engines that send Evidence to a remote server MUST build the key from the
+accepted Evidence that they send. What the [Cloud Request
+Engine](../pipeline-elements/cloud-request-engine.md#processing) leaves out of
+its request is not relevant Evidence. If only part of a value is sent, e.g. for a
+`referer`, then only that part is in the key.
+
 Other considerations when creating keys:
 
 - Cache keys MUST always be generated deterministically. This means
@@ -129,16 +138,23 @@ If access to the properties of an Aspect Data implementation cannot be
 guaranteed to be thread-safe, then the corresponding Engine MUST NOT
 allow a cache to be added.
 
-An Engine whose Element Data another Flow Element also writes MUST NOT
-allow a cache to be added either, because the other Flow Element would
-write into an instance that other requests are reading, as
-[thread safety](thread-safety.md#aspect-data) describes.
+Other requests may be reading a cached result, so it MUST NOT be written to, except
+by a script as below. See
+[thread safety](thread-safety.md#aspect-data).
+
+A script can replace a Property that belongs to another Flow Element (see [Derived
+Property Elements](../pipeline-elements/derived-property-element.md)). If the
+Pipeline has one of those, the Engine's cache key MUST also include the Evidence
+keys of every Flow Element that the script reads, and of the ones those read in turn.
+If one of them accepts no Evidence itself, such as a Cloud Aspect Engine, use the
+keys of all the Flow Elements in the Pipeline. Requests with the same key normally
+get the same value from the script, so the script is allowed to write it to a cached
+result.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
 a duplicate of the instance, reference counting to ensure cleanup happens,
-etc.) 51Degrees has decided not to pursue these at present, so the current
-implementations simply do not support adding a cache in these cases.
+etc.) 51Degrees has decided not to pursue these at present.
 
 ## Values created for one request
 

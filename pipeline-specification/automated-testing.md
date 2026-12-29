@@ -171,8 +171,12 @@ AspectEngine:
     Data Keys as members of one parallel group. A package with only one
     Cloud Aspect Engine of its own adds a second, built on the same Cloud
     Aspect Engine code with another Data Key
-- check that an Engine whose Element Data another Flow Element also writes
-  does not allow a cache to be added
+- check that two requests share a cached result only if they match on the Evidence
+  keys of all the Flow Elements that contributed to it, and that a cached result
+  is never written to, except by a script that replaces a Property
+- check, with a script that replaces a Property of another Flow Element, that two
+  requests don't share a cached result if they differ in Evidence that only the
+  script's sources use
 - check that disposing an Engine while process calls, lazy tasks and a
   refresh are running waits for them, with no crash and every value read
   intact
@@ -367,6 +371,79 @@ SetHeaders
 - check that headers are set correctly, where multiple attempts to set
   same header, for example
 
+### AgentSignature
+
+- check that nothing in the `device` Element Data changes when the Element is added
+  to the Pipeline, signature or no signature. Try it either side of Device
+  Detection and in a parallel group with it
+- check that you get Invalid with reason `Malformed` if only one of `Signature` and
+  `Signature-Input` is sent. With both, but no signature that has the tag (a Token
+  doesn't count), it's Invalid with reason `TagMismatch`
+- check that a signature whose covered components name one identifier
+  twice, such as `"@authority"`, reports Invalid with reason `Malformed`
+- check the same for `"signature-agent";key="sig";req` beside
+  `"signature-agent";req;key="sig"`, which are one identifier with its
+  parameters in another order
+- check that a signature covering `"@authority"`, `"@query"`, and
+  `"@target-uri"`, for a request whose query is 40,000 bytes long, reports
+  Unverified with reason `BaseTooLarge`
+- check that the same signature is checked as usual where the query is 1,000
+  bytes long
+- check that a base of exactly 65,536 bytes is built and one of 65,537 is not
+- check that a component that takes the base past the limit gives
+  `BaseTooLarge` where a header the Element does not accept is listed after it,
+  and that the reason is `ComponentUnavailable` where that header is listed
+  first
+- check that a `nonce` of 66,000 bytes gives `BaseTooLarge` where `"@authority"`
+  is listed before a header the Element does not accept
+- check that a component with a parameter the Element does not know, such as
+  `"host";x=1`, or one that does not apply to it, such as `"@method";key="a"`,
+  reports Unverified with reason `ComponentUnavailable`
+- check that a signature covering `"signature-agent";key="sig"` and
+  `"@authority";x=1`, and no other component that ties it to the request, reports
+  `ComponentUnavailable` and not `UnboundSignature`, where the `Signature-Agent`
+  header has a member `sig`
+- check that a signature covering `"@authority"` and
+  `"signature-agent";key="sig";x=1` reports `ComponentUnavailable` and not
+  `NoAgent`, where the `Signature-Agent` header has a member `sig`
+- check that a member of the wrong type is Invalid with reason `Malformed`, such as
+  `sig1=?1` or `sig1=abc` in `Signature`, or `sig1=?1;tag="web-bot-auth"` in
+  `Signature-Input`. A good `sig1` doesn't help if both headers also have `sig2=?1`
+- check that a fetch refuses each of these addresses:
+  - `10.0.0.1`, in a block that the registries mark False
+  - `2002:808:808::1` (6to4) and `2001::1` (Teredo), in blocks marked `N/A`
+  - `192.88.99.1`, in a block with a blank mark
+  - `224.0.0.1`, a multicast address
+  - `fec0::1`, a site-local address
+  - `64:ff9b::a00:1` (NAT64) and `::a00:1` (IPv4-compatible), which carry
+    `10.0.0.1`
+- check that a fetch takes `192.0.0.9`, which is marked True inside a block
+  marked False, and `64:ff9b::808:808` and `::808:808`, which carry `8.8.8.8`
+- check that the IPv4-mapped address `::ffff:808:808` is refused where it is
+  written in the URI, and is read as `8.8.8.8` where a name resolves to it
+- check, with a client that the caller supplies, that a URI with a refused
+  address is refused before the client is used
+- check that a name that resolves to a refused address and to one that passes
+  is fetched from the one that passes, and that a name with only refused
+  addresses reports Unverified with reason `DirectoryUnavailable`
+- check that a `keyid` written as a Token reports `MissingParameter`, that an
+  `alg` or a `nonce` written as a Token is read as absent, and that a
+  `signature-agent` component whose `key` is a Token reports `NoAgent`
+- check that an RSA key with a modulus shorter than 2,048 bits reports Invalid
+  with reason `SignatureMismatch`
+- check that a key directory response is not used where its `Content-Digest`
+  does not match, where the signature tagged for the directory does not check
+  out, or where that tag has no `Signature` member that can be read
+- check that a key directory response is used where it has no signature, where
+  its signature has another tag or the tag as a Token, and where its
+  `Content-Digest` or `Signature-Input` cannot be read
+- check that, while every refresh fails, a key directory already held answers
+  for one further cache lifetime and no longer
+- check that the Element works without a Device Detection Engine in the Pipeline. It
+  gives the same Properties, and there's no error or warning
+- check that a cloud Device Detection Engine given a cache before the Pipeline
+  is built ignores it with one warning, and that the Pipeline is built
+
 ### JSONBuilder
 
 - check that the output is valid JSON
@@ -391,3 +468,56 @@ Things to check:
 - operation of the JSON and JavaScript Engines
   - operation of the JavaScript that is produced  
 - operation of the Sequence Element
+
+### AgentSignature, a signature that was passed on
+
+- with forwarded Evidence not trusted, check each
+  [case of a signature that was passed on](pipeline-elements/agent-signature-element.md#a-signature-that-was-passed-on):
+  - a signed link with `signature` alone reports Absent with reason `NoSignature`
+  - both parameters without the text `web-bot-auth` report the same
+  - both parameters with that text report Unverified with reason
+    `ForwardedNotTrusted`
+  - the same parameters beside the request's own signature headers report what the
+    headers alone report
+  - an empty parameter counts as one that is not there
+  - a parameter sent twice, and form fields of a POST body
+  - the text in another letter case, and a key in another letter case
+- check that a request that reports `ForwardedNotTrusted` causes no fetch and gives
+  no other Property a value
+- check, with forwarded Evidence trusted and not trusted, that the published list has
+  no `query.` form of the eight names
+- check each
+  [case of a front Pipeline](pipeline-elements/agent-signature-element.md#trusting-forwarded-evidence)
+  with the Cloud Request Engine, usage sharing, and the JavaScript Builder
+- check that two requests that differ in one of the two parameters have different
+  ETags
+
+### Evidence that is not sent, and values that were lost
+
+- check, in a cloud request and in usage sharing, that a `referer` is cut at the first
+  `?` or `#`, with either one first, and that `authorization`,
+  `proxy-authorization`, and `referer` have the same rule after another prefix, such
+  as `server.authorization`
+- check that a key the Cloud Request Engine never sends is not in its accepted
+  Evidence where the server lists it, other than `humanconfidencepage`, and that two
+  requests that differ only in the value of such a key, `humanconfidencepage`
+  included, share one cached result
+- check that a request with a value that is accepted and not in the Evidence is
+  processed whatever its `If-None-Match` header, and has no ETag
+
+### AgentSignature, an empty query and the size of a key
+
+With a signature that covers `@target-uri` and an empty `server.request-query`:
+
+- one made without a `?` reports Verified
+- one made with a `?` reports Unverified with reason `ComponentUnavailable`, and causes
+  no second fetch
+- one that matches neither reports Invalid with reason `SignatureMismatch`
+- one whose base is past 64 KB only with the `?`, and that does not match without it,
+  reports Unverified with reason `ComponentUnavailable`
+
+With an RSA key:
+
+- one of 2,048 bits and one of 8,192 bits can each check a signature
+- one of 2,047 bits and one of 8,193 bits report Invalid with reason
+  `SignatureMismatch`

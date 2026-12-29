@@ -125,6 +125,6 @@ It is recommended that caching is applied to the Cloud Request Engine instead
 is involved)
 
 A cache configured on a Cloud Aspect Engine is ignored. The Engine warns once
-that the cache has no effect, and never throws.
+that the cache has no effect, and does not throw.
 
 Implementors MAY chose to restrict the available configuration options accordingly.

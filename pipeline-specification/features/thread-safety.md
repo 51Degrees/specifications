@@ -143,10 +143,15 @@ before the Flow Elements that read the value.
 ## Element Data
 
 An Element Data instance is written only by the Flow Element that provides it,
-or by the Flow Elements that share it, and only while they process. Each
-Element Data records when a Flow Element that writes it finishes, and a Flow
-Element that shares the instance opens it for writing again when it starts to
-process. A write through its write methods while the instance is recorded as
+or by the Flow Elements that share it, and only while they process. The Flow
+Elements that share an instance are those with the same Element Data key,
+such as two
+[Derived Property Elements](../pipeline-elements/derived-property-element.md). A
+Derived Property Element with a script that replaces a Property of another Flow
+Element shares that Element's instance too, and opens it before it writes.
+Each Element Data records when a Flow Element that writes it finishes, and a Flow
+Element that shares the instance opens it for writing again before it writes to
+it. A write through its write methods while the instance is recorded as
 finished MUST fail with an error, except by a
 [lazy property's](#lazy-properties) task.
 
@@ -230,8 +235,3 @@ that is not written, apart from lazy properties handled as lazy tasks, is
 safe to share in that way, except where it reads from a results instance. So
 an Engine whose Aspect Data reads from a results instance MUST NOT allow a
 cache to be added.
-
-An Engine whose Element Data another Flow Element also writes, as two Flow
-Elements that share one instance do, MUST NOT allow a cache to be added
-either, because the other Flow Element would write into an instance that
-other requests are reading.

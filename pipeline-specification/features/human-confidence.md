@@ -174,9 +174,11 @@ The three rules below apply through a Pipeline.
    sealed result to that transaction. The page code also sends the page id
    back with the sealed result.
 3. The package MUST send the transaction it kept when it redeems the sealed
-   result, so the sealed result redeems only for the page it was made for.
-   It looks the transaction up by the `query.humanconfidencepage` the page
-   sends back, then deletes it, so each page id works once.
+   result, so the sealed result redeems only for the page it was made for. It
+   looks the transaction up by the `query.humanconfidencepage` the page sends
+   back, then deletes it, so each page id works once.
+
+   Deleted means that it can never be used again.
 
 When it works through a Pipeline, a package MUST NOT use one transaction
 for two pages, and MUST NOT take the transaction it redeems with from the
@@ -544,12 +546,13 @@ keep to these rules.
 
 A package SHOULD NOT offer the consumer an accessor for the transaction.
 
-A package MUST NOT write the sealed result, the License Key, or the
-transaction, in whole or in part, to a log entry or an error message. For
-these three values this rule applies in place of the one in
-[License Key](../pipeline-elements/cloud-request-engine.md#license-key), and
-it covers every message the Cloud Request Engine builds from a request or a
-response.
+A package MUST NOT write the sealed result, the License Key, or the transaction,
+in whole or in part, to a log entry or an error message. For these three values
+this rule applies in place of the one in [License
+Key](../pipeline-elements/cloud-request-engine.md#license-key), and it covers
+every message the Cloud Request Engine builds from a request or a response.
+
+This rule is for the packages that handle Human Confidence.
 
 ## Required tests
 
@@ -563,7 +566,8 @@ There MUST be a test for each of these:
   gives HumanConfidence `Medium` and HumanConfidenceSource no value with the
   message for that case, and the read adds no error of its own
 - Where the response holds `humanconfidencesource` as null, its null reason
-  reaches HumanConfidenceSource unchanged, and no status Property is added
+  reaches HumanConfidenceSource with only the three values above taken out, if
+  it has any, and no status Property is added
 - The class library makes one request to `hc/redeem` for a sealed result,
   reports each Redemption outcome, reports a 503 as Unconfirmed, and treats
   a redirect as a failure
