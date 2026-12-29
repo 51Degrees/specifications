@@ -104,7 +104,8 @@ The support for the above formats are influenced by the `accept-language` [stand
 Set this when every request should get the same language. It takes a locale
 (`fr_FR`, `fr-FR`) or a bare language, `fr`. For a bare language the Engine uses
 the first locale, alphabetically, that has a source, so with only
-`countries.fr_FR.yml` loaded `fr` ends up as `fr_FR`.
+`countries.fr_FR.yml` loaded `fr` ends up as `fr_FR`. A locale without a source of
+its own is treated as its language, so `fr_CA` ends up as `fr_FR` as well.
 
 Once a language is fixed the Engine MUST NOT look at Evidence to pick one. That
 holds even when there's no source for the fixed language, where
