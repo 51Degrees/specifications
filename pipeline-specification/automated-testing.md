@@ -361,6 +361,9 @@ ShareUsage:
   manager knows it by in the `Name` attribute and the version in use, as that
   package manager gives it, as its text, and that a record leaving out the
   invariant values has none
+- check that a Flow Element from outside 51Degrees that gives a package name and
+  version of its own adds no `Package` element, and that one that extends a
+  51Degrees class and gives neither doesn't either
 
 SetHeaders
 
