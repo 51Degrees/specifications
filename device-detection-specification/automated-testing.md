@@ -32,6 +32,9 @@ Carry out similar tests to Cloud Engine, in addition
 - Test for correct operation of SWIG
 - Test for correct operation of performance configuration
 - Test for correct operation of data tier
+- Test a request that has a Web Bot Auth signature, using a data file with the
+  pseudo header for it (`Signature` and `Signature-Input`). `IsCrawler` should be
+  true, and the two headers should be in the accepted Evidence
 
 ## Examples
 

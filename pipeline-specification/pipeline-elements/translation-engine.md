@@ -49,6 +49,11 @@ Sources should follow the naming convention `[x].[locale].yml` (`yml` or `yaml` 
 where `x` can be anything (e.g. `countries`)
 and `locale` is the language locale code (e.g. `en_GB`).
 
+A locale is written like `en_GB`, two lower-case letters for the language, an
+underscore, then two capitals for the country. `en-GB` is the same locale.
+Evidence and the fixed language can use either form in any letter case, but a
+source's name needs the underscore.
+
 Sources can be provided in two ways:
 
 1. **As file paths** - The builder reads files from disk, supporting wildcards:
@@ -93,6 +98,18 @@ The evidence value itself can be provided in 3 ways:
 - and just the two letter langauge code e.g. "en"
 
 The support for the above formats are influenced by the `accept-language` [standard format](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Language) where the highest preference language in the highest preference evidence key is used.
+
+## Fixed language
+
+Set this when every request should get the same language. It takes a locale
+(`fr_FR`, `fr-FR`) or a bare language, `fr`. For a bare language the Engine uses
+the first locale, alphabetically, that has a source, so with only
+`countries.fr_FR.yml` loaded `fr` ends up as `fr_FR`.
+
+Once a language is fixed the Engine MUST NOT look at Evidence to pick one. That
+holds even when there's no source for the fixed language, where
+`MissingTranslationBehavior` applies as usual. A blank value is the same as not
+setting it.
 
 ## Element Data
 
@@ -170,7 +187,7 @@ The Translation Engine is configurable using the builder:
 - `SetSourceElementDataKey(string)`: Source element data key e.g `ip`
 - `AddSource(string)`: Add a translation source file (supports wildcards)
 - `AddTranslation(string source, string destination)`: Map source property to destination property
-- `SetFixedLanguage(string)`: Optional fixed language (e.g. "en_GB"). If not set, language is determined from evidence
+- `SetFixedLanguage(string)`: Optional [fixed language](#fixed-language) (e.g. "en_GB"). Without one, the language comes from Evidence
 - `SetMissingTranslationBehavior(MissingTranslationBehavior)`: Behavior when translation is missing (Original, EmptyString, FlowError)
 
 ## Example (dotnet code)

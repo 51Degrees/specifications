@@ -50,10 +50,7 @@ apart from the errors and warnings members add, as
    [Derived Property Elements](../pipeline-elements/derived-property-element.md),
    MUST NOT be members of the same group, because both would write that
    instance at once. Whoever builds the Pipeline keeps them apart.
-   Implementations do not check for it. The one exception is the
-   [Agent Signature Element](../pipeline-elements/agent-signature-element.md#where-the-element-goes-in-the-pipeline),
-   which can warn that it is in a group, and does not write Device Detection's
-   instance there. Its page says when a group counts.
+   Implementations do not check for it.
 7. Waiting for every member to complete makes every member's writes visible
    to the thread that carries on.
 

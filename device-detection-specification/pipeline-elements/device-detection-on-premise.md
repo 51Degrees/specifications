@@ -89,6 +89,19 @@ Note that the list of accepted Evidence keys is not case-sensitive -
 i.e. `header.user-agent` and `header.User-Agent` would both be
 accepted.
 
+### Pseudo headers
+
+Some headers in the data file are pseudo headers, made by joining the values of
+two or more request headers. User-Agent Client Hints are matched this way. The data
+file says which headers to join and in what order, the native code does it, and
+from there it's matched like any other header. All of the request headers it's made
+from are accepted Evidence.
+
+Web Bot Auth uses one too, made from `Signature` and `Signature-Input`. If the data
+file has it, `IsCrawler` is true for a request with a Web Bot Auth signature. If it
+doesn't, the signature makes no difference to `IsCrawler`. This is all in the data,
+so don't add a rule for these headers to the Engine or the native code.
+
 ## Element Data
 
 The list of Properties that can be populated by this Engine is determined
@@ -158,9 +171,6 @@ other Pipeline API features.
   - The Element Data MAY keep a value once it has been read, so that a
     second request for the same Property does not call the native code
     again.
-  - A value that another Flow Element has written, as the
-    [Agent Signature Element](../../pipeline-specification/pipeline-elements/agent-signature-element.md#what-the-element-writes)
-    writes `IsCrawler`, is given in place of the one in `ResultsHash`.
 
 [^3]: Note the effect that
 holding the "un-managed" memory references (i.e. memory references that
