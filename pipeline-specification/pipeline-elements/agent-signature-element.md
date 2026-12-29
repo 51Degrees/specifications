@@ -368,11 +368,10 @@ are:
 
 ## IsCrawler
 
-This isn't one of the Element's Properties. It's a Device Detection Property, and
-for a request with a Web Bot Auth signature the value comes from a [pseudo
-header](../../device-detection-specification/pipeline-elements/device-detection-on-premise.md#pseudo-headers)
-in the Device Detection data. The Element MUST NOT change it, or anything else in
-another Flow Element's results.
+This isn't one of the Element's Properties, and the Element never sets it. It's a
+Device Detection Property, so `IsCrawler` for a signed request comes from the Device
+Detection data, as it does for any other request. The Element MUST NOT change it, or
+anything else in another Flow Element's results.
 
 That means you can add the Element wherever you like in the Pipeline, before or
 after Device Detection, or in a
