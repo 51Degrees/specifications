@@ -3,12 +3,8 @@
 The Agent Signature Element reads the three HTTP request headers that an
 automated agent sends when it signs its request under the IETF Web Bot Auth
 protocol, checks the signature against a public key that the agent
-publishes, and reports what the signature proves. A request that carries a
-Web Bot Auth signature says it was sent by an automated agent, whether or
-not the signature checks out, so the Element also sets `IsCrawler` in the
-Element Data of
-[Device Detection](../../device-detection-specification/README.md), as
-[setting IsCrawler](#setting-iscrawler) describes.
+publishes, and reports what the signature proves. For `IsCrawler`, see
+[below](#iscrawler).
 
 An **agent** here means a program that fetches pages on someone's behalf,
 such as a search crawler or an assistant acting for a user, rather than a
@@ -180,8 +176,7 @@ the option off and didn't check the signature either.
 
 The option is off in the 51Degrees Cloud service. Cloud customers that want to
 check signatures will need to add the Element to the Pipeline that receives the
-request, after Device Detection. The headers there are still as the agent sent
-them.
+request. The headers there are still as the agent sent them.
 
 With the option on, a request whose Evidence holds `query.signature` or
 `query.signature-input` is read wholly from the `query.` keys. Each of the eight
@@ -281,8 +276,7 @@ In any other case, the two `query.` keys have no effect.
 The Element MUST only search for the text in the raw Evidence value. It MUST NOT
 parse either of the values or fetch anything.
 
-Only the two mandatory Properties have a value with this status. The Element
-MUST NOT set `IsCrawler` in the `device` Element Data either.
+Only the two mandatory Properties have a value with this status.
 
 The status is intended for the operator of the Pipeline that forwarded the
 signature, as that is the place to check it. Operators SHOULD NOT base any
@@ -290,8 +284,7 @@ decisions on it.
 
 With the option off, the tests for every implementation SHOULD include the
 following. (In the table, "there" means that the value is not empty.) For the
-rows that give `ForwardedNotTrusted`, nothing is fetched and `IsCrawler` is
-unchanged.
+rows that give `ForwardedNotTrusted`, nothing is fetched.
 
 | Signature headers                | `query.signature` | `query.signature-input`           | Expected                              |
 | -------------------------------- | ----------------- | --------------------------------- | ------------------------------------- |
@@ -353,16 +346,8 @@ never looks like an answer. Only `AgentSignature` and
 
 Property names MUST be matched without regard to case.
 
-The Element also writes one Property of another Flow Element's Element
-Data, `IsCrawler` in the `device` Element Data of Device Detection, as
-[setting IsCrawler](#setting-iscrawler) describes.
-
 Implementations MUST NOT add any messages to the ones below. When a signature
 lists a component twice, the message for headers that could not be read is used.
-
-NGINX, Varnish and HAProxy are a special case as these integrations are built on
-C only. They give their usual text for a Property with no value, and the message
-below is written to the log.
 
 Where a Property has no value it MUST carry a message saying why. The messages
 are:
@@ -381,173 +366,17 @@ are:
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
 | Any agent card Property, where no card was found                        | No agent card available                                             |
 
-## Setting IsCrawler
+## IsCrawler
 
-A request that carries a Web Bot Auth signature identifies itself as operating
-without human interaction, whatever its `User-Agent` header says and whether or
-not the signature checks out. So the Element sets `IsCrawler`
-itself, where Device Detection's Properties include it, and every Flow Element
-after it, Human Confidence among them, reads the value the Element set.
+This isn't one of the Element's Properties. It's a Device Detection Property, and
+for a request with a Web Bot Auth signature the value comes from a [pseudo
+header](../../device-detection-specification/pipeline-elements/device-detection-on-premise.md#pseudo-headers)
+in the Device Detection data. The Element MUST NOT change it, or anything else in
+another Flow Element's results.
 
-### When a request carries a Web Bot Auth signature
-
-A request carries a Web Bot Auth signature when the Evidence the Element
-reads holds both a `Signature` header and a `Signature-Input` header, and
-at least one signature in them is tagged `web-bot-auth`. A signature is
-tagged `web-bot-auth` only when a member of `Signature-Input` has a value
-that is an Inner List with the parameter `tag="web-bot-auth"` among its
-parameters, and a member of `Signature` with the same label has a value
-that is a Byte Sequence. Section 4.1 of
-[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.1) says the
-value of each `Signature-Input` member "is the covered components ordered
-set serialized as an Inner List, including all signature metadata
-parameters identified by the label", and section 5.2 of
-[draft-ietf-webbotauth-httpsig-protocol-01](https://datatracker.ietf.org/doc/html/draft-ietf-webbotauth-httpsig-protocol-01#section-5.2)
-makes the tag one of those parameters, saying of a Web Bot Auth signature
-that its "tag MUST be web-bot-auth". A member whose value is not an Inner
-List, such as `sig1=?1;tag="web-bot-auth"`, is not a signature input, so
-it carries no signature tagged `web-bot-auth`, whatever parameters it
-has. Section 2.3 of
-[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.3) defines
-the `tag` parameter as a String, so a member whose tag is written as the
-Token `tag=web-bot-auth` is not tagged `web-bot-auth`. In the same way,
-section 4.2 of
-[RFC 9421](https://www.rfc-editor.org/rfc/rfc9421#section-4.2) says the
-value of each `Signature` member "is a Byte Sequence containing the
-signature value for the message signature identified by the label", so a
-`Signature` member whose value is not a Byte Sequence, such as `sig1=?1`
-or `sig1=abc`, is not a signature for that label, and a tagged signature
-input with only such a member does not count.
-
-The Evidence is read as the [process](#process) reads it. If forwarded Evidence
-is trusted and the request holds a `query.signature` or `query.signature-input`
-that is not empty, the `query.` keys are read.
-
-Whether the signature checks out does not matter. The Element sets
-`IsCrawler` for a request that carries a Web Bot Auth signature whatever
-the outcome, so it does so for every Invalid, Unverified, Timeout, and
-Verified outcome that the process reaches with such a signature. Nor does
-the `Signature-Agent` header matter, so the Element sets `IsCrawler` for a
-request whose `Signature-Agent` header is missing or cannot be read, where
-its two other headers carry a signature tagged `web-bot-auth`.
-
-These requests do not carry a Web Bot Auth signature, and the Element does
-not set `IsCrawler` for them:
-
-- A request with no `Signature` and no `Signature-Input` header, which
-  reports Absent.
-- A request with one of the two headers and not the other.
-- A request that reports Unverified with reason `ForwardedNotTrusted`.
-- A request whose `Signature` or `Signature-Input` header cannot be read,
-  since no signature can be found in it.
-- A request whose signatures all carry another tag or none, being HTTP
-  Message Signatures made for some purpose other than Web Bot Auth, which
-  reports Invalid with reason `TagMismatch`.
-- A request where the only `Signature-Input` member carrying
-  `tag="web-bot-auth"` has a value that is not an Inner List.
-- A request where every `Signature` member whose label matches a tagged
-  `Signature-Input` member has a value that is not a Byte Sequence.
-- A request with a `Signature-Agent` header alone.
-
-### What the Element writes
-
-If the request carries a Web Bot Auth signature then the Element sets
-`IsCrawler` to true, with a value, in the `device` Element Data, whatever Device
-Detection set it to. It MUST only do this if Device Detection has loaded
-[Property metadata](../features/properties.md#property-metadata) that lists
-`IsCrawler` as available. This rules out Property names, a Resource Key and data
-files without `IsCrawler`. Metadata that is not loaded doesn't count. The check
-is made for each request when the Element runs. It MUST NOT cause the metadata
-to be fetched, because the visitor's request would wait for it.
-
-If there's no such metadata then the Element writes nothing. `IsCrawler` is then
-what Device Detection wrote or, if it wrote no `IsCrawler`, has the reason from
-[properties](../features/properties.md#deciding-the-reason). The Element also
-doesn't set it when running [in a parallel
-group](#where-the-element-goes-in-the-pipeline). No other Property of that
-Element Data is changed, and if there is no Web Bot Auth signature then the
-Element does not write to it at all.
-
-If that metadata is loaded, the Element also sets `IsCrawler` in a `device`
-Element Data that holds no values. There is one after a cloud request that
-failed, and after a response with no portion for Device Detection. A read of
-`IsCrawler` after that gives the value the Element set, and not one from a
-[results instance](../features/thread-safety.md#results-instances).
-
-Where the Flow Data holds no `device` Element Data, because the Pipeline
-has no Device Detection Engine, the Element writes nothing there and adds no
-error or warning. Its own Properties are not affected.
-
-Device Detection has finished writing its Element Data when the Element
-runs, because no Engine processes in a background task:
-[lazy loading](../advanced-features/lazy-loading.md) has no effect. Where the
-Engines of an implementation can still process in a background task, the Element
-MUST wait for Device Detection to finish before it sets `IsCrawler`, for no
-longer than Device Detection's lazy loading timeout. It MUST write nothing where
-that wait times out or is canceled, or where Device Detection fails. A value
-written then could be replaced by Device Detection's, or written at the same
-time as it.
-
-### Where the Element goes in the Pipeline
-
-The Element MUST be added to the Pipeline after the Device Detection Engine,
-because Device Detection writes `IsCrawler` when it processes, and a value
-it writes after the Element would replace the Element's.
-
-The Element and Device Detection share the `device` Element Data, as
-[thread safety](../features/thread-safety.md#element-data) describes, so:
-
-- The Element MUST NOT be a member of a
-  [parallel](../advanced-features/parallel-processing.md) group, because a
-  member writes only its own Element Data. Where Device Detection is a
-  member of a group, the Element runs after that group.
-- A Device Detection Engine MUST NOT use a cache that gives one instance to
-  more than one request, as
-  [caching](../features/caching.md#data-lifetime-and-concurrency-issues)
-  requires of an Engine whose Element Data another Flow Element also writes.
-  Neither Device Detection Engine uses one today. The
-  [on-premise](../../device-detection-specification/pipeline-elements/device-detection-on-premise.md)
-  Engine supports no results cache, and a cache added to a
-  [Cloud Aspect Engine](cloud-aspect-engine.md#configuration-options) is
-  ignored, or refused where it is added after the Pipeline is built.
-
-The Element MUST NOT write the `device` Element Data while it runs as a member of
-a parallel group, whatever the request carries. It still gives its own Properties.
-What counts is whether another Flow Element can run beside the Element, at any
-depth of groups. So an Element alone in its group is not in a parallel group here,
-unless that group is inside one that has other members.
-
-An implementation that knows, when the Pipeline is built, in what order its Flow
-Elements will run SHOULD write a warning, as this table says. Device Detection is
-recognized by its Element Data key, `device`:
-
-| **Layout**                                                           | **Warning** |
-|----------------------------------------------------------------------|-------------|
-| The Element after Device Detection, and not in a parallel group      | None        |
-| The Element before Device Detection, in a parallel group or not      | One         |
-| The Element and Device Detection in the same parallel group          | One         |
-| The Element in any other parallel group, after Device Detection      | One         |
-| No Device Detection in the Pipeline                                  | None        |
-
-Each warning names its layout, says that the Element does not set `IsCrawler`
-there, and is written once for each Pipeline. With no Device Detection there is
-no `IsCrawler` to set, so nothing is written wherever the Element is. In every
-layout the Pipeline MUST still be built, and the Element still gives its own
-Properties.
-
-An implementation that never runs Flow Elements in parallel knows that the Element
-is not in a parallel group, so the Element sets `IsCrawler`. Where an
-implementation runs them in parallel and cannot tell whether the Element is in a
-group, the Element MUST NOT write the `device` Element Data. No warning names a
-layout then. If the Pipeline has Device Detection, the Element SHOULD write one
-warning that `IsCrawler` is not set.
-
-The Element belongs before every Flow Element with a value that depends on
-`IsCrawler`. One is a [Derived Property Element](derived-property-element.md)
-that runs the Human Confidence script, which would otherwise read `IsCrawler`
-before the Element sets it. No warning is given for that, because
-[where a Derived Property Element sits is not
-judged](derived-property-element.md#the-pipeline-check).
+That means you can add the Element wherever you like in the Pipeline, before or
+after Device Detection, or in a
+[parallel](../advanced-features/parallel-processing.md) group with it.
 
 ## Process
 
@@ -557,9 +386,7 @@ MUST answer that case from values that do not change between requests.
 
 The steps below run in order and stop at the first failure. Each failure
 names the status and the reason code that the two mandatory Properties
-report. Whatever the steps decide, the Element then sets `IsCrawler` where
-the request carries a Web Bot Auth signature, as
-[setting IsCrawler](#setting-iscrawler) describes. The Element MUST NOT
+report. The Element MUST NOT
 throw for any header content, whatever a sender puts in the three headers,
 and MUST NOT stop the Pipeline.
 
@@ -583,11 +410,10 @@ then treat it as if it wasn't sent (see section 3.2 of [RFC
    `Signature-Agent` header fails to parse. Status **Invalid**, reason
    `Malformed`. The same holds where a member of `Signature-Input` is not an
    Inner List, or a member of `Signature` is not a Byte Sequence. One such
-   member is enough, so no other signature in the request is checked. The
-   Element still sets `IsCrawler` where another member is a signature tagged
-   `web-bot-auth`.
+   member is enough, so no other signature in the request is checked.
 3. No signature carries the parameter `tag="web-bot-auth"`. Status
-   **Invalid**, reason `TagMismatch`. Where more than one signature
+   **Invalid**, reason `TagMismatch`. The tag has to be a String. A Token,
+   `tag=web-bot-auth`, doesn't count. Where more than one signature
    carries that tag, each is checked independently through the steps
    below, which is what the protocol draft asks for and what the
    draft's reverse proxy case needs, since a proxy adds a second

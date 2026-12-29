@@ -90,9 +90,7 @@ deserialize the raw JSON from the Cloud Request Engine:
    values, skips step 2 and returns without an error, so that each of its
    Properties is missing and a read of one gives the `CloudRequestFailed`
    reason that [properties](../features/properties.md#deciding-the-reason)
-   describes. A Property that another Flow Element then writes, as the
-   [Agent Signature Element](agent-signature-element.md#what-the-element-writes)
-   writes `IsCrawler`, has the value that was written.
+   describes.
    Otherwise take the portion that relates to this Aspect by using the
    appropriate string Data Key. (For example, `device` for Device Detection)
 2. Deserialize that portion of the raw JSON to construct the Element Data result.
@@ -127,12 +125,6 @@ It is recommended that caching is applied to the Cloud Request Engine instead
 is involved)
 
 A cache configured on a Cloud Aspect Engine is ignored. The Engine warns once
-that the cache has no effect, and does not throw. The one exception is an Engine
-whose Element Data another Flow Element in its Pipeline writes, as the
-[Agent Signature Element](agent-signature-element.md#setting-iscrawler) writes
-Device Detection's. Once that Pipeline is built, the Engine refuses with an
-error a cache that
-[caching](../features/caching.md#data-lifetime-and-concurrency-issues) does not
-allow it.
+that the cache has no effect, and does not throw.
 
 Implementors MAY chose to restrict the available configuration options accordingly.

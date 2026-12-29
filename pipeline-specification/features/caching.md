@@ -61,6 +61,9 @@ Evidence keys that they make use of.
 You will need to use this to build a list of the relevant Evidence keys
 and values that are present in the Flow Data.
 
+The cache key MUST include the Evidence keys of all the Flow Elements whose output
+is in the cache.
+
 Engines that send Evidence to a remote server MUST build the key from the
 accepted Evidence that they send. What the [Cloud Request
 Engine](../pipeline-elements/cloud-request-engine.md#processing) leaves out of
@@ -135,37 +138,23 @@ If access to the properties of an Aspect Data implementation cannot be
 guaranteed to be thread-safe, then the corresponding Engine MUST NOT
 allow a cache to be added.
 
-An Engine whose Element Data another Flow Element also writes MUST NOT use a
-cache that gives one instance to more than one request, because the other Flow
-Element would write into an instance that other requests are reading, as
-[thread safety](thread-safety.md#aspect-data) describes. A cache that stores a
-copy of the instance and gives each request a copy of its own MAY be used. Such a
-cache MUST say that it does so, in a way that the Engine can read. A cache that
-does not say so counts as one that gives one instance to more than one request.
+Other requests may be reading a cached result, so it MUST NOT be written to, except
+by a script as below. See
+[thread safety](thread-safety.md#aspect-data).
 
-A Flow Element that writes into the Element Data of a Flow Element with another
-Element Data key MUST declare the keys it writes. They do not change once the
-Pipeline is built. The declaration is what these checks read:
-
-- When a Pipeline is built, it MUST NOT build where a Flow Element in it, at any
-  depth of parallel groups, writes into the Element Data of an Engine that has a
-  cache of the first kind. A cache that the Engine ignores does not count.
-- Once the Pipeline is built, an Engine in it whose Element Data another Flow
-  Element writes MUST refuse such a cache with an error. That holds for a
-  [Cloud Aspect Engine](../pipeline-elements/cloud-aspect-engine.md#configuration-options)
-  too, which ignores a cache at any other time.
-- Where an implementation cannot hold a Flow Element to the keys it declared,
-  the Engine MUST check again each time it is about to use its cache, and MUST
-  NOT use it where the check fails.
-
-A Pipeline MUST apply these checks however it is built or configured.
+A script can replace a Property that belongs to another Flow Element (see [Derived
+Property Elements](../pipeline-elements/derived-property-element.md)). If the
+Pipeline has one of those, the Engine's cache key MUST also include the Evidence
+keys of every Flow Element that the script reads, and of the ones those read in turn.
+If one of them accepts no Evidence itself, such as a Cloud Aspect Engine, use the
+keys of all the Flow Elements in the Pipeline. Requests with the same key normally
+get the same value from the script, so the script is allowed to write it to a cached
+result.
 
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
 a duplicate of the instance, reference counting to ensure cleanup happens,
-etc.) 51Degrees has decided not to pursue these at present, so the caches that
-the packages supply do none of this. A caller can supply a cache of its own that
-gives each request a copy, where the rules above allow one.
+etc.) 51Degrees has decided not to pursue these at present.
 
 ## Values created for one request
 
