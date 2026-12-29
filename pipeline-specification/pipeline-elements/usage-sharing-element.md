@@ -79,6 +79,9 @@ when all Evidence is shared:
   for Evidence. The cookies starting `51D_` are shared as their own `cookie.`
   Evidence under the rules below, and no other cookie is shared through the
   header.
+- `humanconfidence` and `humanconfidencepage`, which are a
+  [sealed Human Confidence result](../features/human-confidence.md#when-humanconfidence-arrives-sealed)
+  and the page it belongs to. Both are for the server that served the page.
 
 A `referer`, e.g. `header.referer`, MUST only be shared up to the first `?` or
 `#`. The rest is the query string or fragment of another page's address. Match
@@ -91,10 +94,11 @@ parameters below decides like any other. The
 it.
 
 The Usage Sharing Element itself never shares `id.email` or `id.salt` in usage
-sharing. The one exception is the request of the
-[Cloud Request Engine](cloud-request-engine.md#processing), which sends either
+sharing. The request of the
+[Cloud Request Engine](cloud-request-engine.md#processing) sends either
 key where a Flow Element in the Pipeline accepts that exact key. The remote
-server needs them to create a 51Did from a hashed email.
+server needs them to create a 51Did from a hashed email. That request also
+sends `humanconfidence`, which the remote server needs to redeem the result.
 
 It MUST also return false, whatever the configuration and even when all
 Evidence is shared, for any key whose prefix is `cookie.` and whose field does
