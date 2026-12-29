@@ -255,13 +255,13 @@ invalid Property reason, until a later data file has it again.
     with the TAC file and MaxPerformance, a `TryGet` read of `IsMobile` took
     139.7 ns by name, where a read by position, through a `Value<T>` getter,
     took 207.8 ns. Its other reads, being list values and the read a `TryGet`
-    read falls back to for the no-value message, use the `Value<T>` getters,
-    which return a value object at the cost of an allocation and three more
-    calls. Those reads also go by name, with no test proving them faster that
-    way, as the same job measured a `Value<T>` read of `IsMobile` as slower by
-    name, 236.9 ns against 207.8 ns by position. They are therefore outside
-    this exception, and moving them to the position is
-    [51degrees-dotnet#139](https://github.com/51Degrees/51degrees-dotnet/issues/139).
+    read falls back to for the no-value message, use the `Value<T>` getters
+    and go by position since
+    [51degrees-dotnet#352](https://github.com/51Degrees/51degrees-dotnet/pull/352).
+    The same job measured a `Value<T>` read of `IsMobile` as slower by name,
+    236.9 ns against 207.8 ns. Where the Element Data holds more than one set
+    of results these reads go by name, because each set can come from an
+    Engine with positions of its own.
     List reads were not timed. Its IP Intelligence Engine reads by position.
   - PHP, every read in this Engine and the IP Intelligence Engine. Its request
     timing run proves a read by name faster, in
