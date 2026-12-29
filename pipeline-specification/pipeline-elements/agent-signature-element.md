@@ -89,76 +89,232 @@ Element also accepts the same eight names under the `query.` prefix:
 - `query.request-path`
 - `query.request-query`
 
-The Element accepts no other key. With forwarded Evidence not trusted,
-which is the default, the Element accepts no `query.` key at all.
+If forwarded Evidence is not trusted, which is the default, then only
+`query.signature` and `query.signature-input` are accepted from this second
+list. The other six MUST NOT be. The Element just uses the two to see whether [a
+signature was passed on](#a-signature-that-was-passed-on).
+
+There are also four keys that are used to [determine the
+scheme](#rebuilding-the-signature-base) of the request. These are accepted
+whether or not forwarded Evidence is trusted, but not if a [fixed
+scheme](#configuration-options) is set:
+
+- [`server.request-scheme`](../features/web-integration.md#populating-evidence)
+- `header.forwarded`
+- `header.x-origin-proto`
+- `header.x-forwarded-proto`
+
+Nothing else is accepted. Note that an implementation MUST NOT put the last four
+in the [published
+list](../features/advertize-accepted-evidence.md#published-list), as that is
+where callers learn what to forward. They are still used for caching if there is
+no fixed scheme. The details are below, where the Vary column is what this
+Element adds to the [Vary
+header](../features/advertize-accepted-evidence.md#vary-header):
+
+| Key                                                                      | Cache keys and ETag           | Vary header                          | Published |
+|--------------------------------------------------------------------------|-------------------------------|--------------------------------------|-----------|
+| `server.request-scheme`                                                  | Where no fixed scheme is set  | Never, because it is not a header    | No        |
+| `header.forwarded`, `header.x-origin-proto`, `header.x-forwarded-proto`  | Where no fixed scheme is set  | Where forwarded Evidence is trusted as well | No        |
+
+The `query.` keys that are accepted will be part of the cache keys and the ETag,
+but are never named in Vary.
+
+Vary doesn't cover a change in `server.request-scheme`, or in one of the three
+headers if forwarded Evidence is not trusted and there is no
+`server.request-scheme`. A browser can then use the answer it has for as long as
+[Cache-Control](../features/web-integration.md#cache-header-detail) allows, and
+the ETag only counts once it asks again.
+
+An implementation MUST NOT put the `query.` form of any of the eight names in
+the published list either, regardless of whether forwarded Evidence is trusted.
+Some Flow Elements also leave these keys out of what they pass on. See [Passing
+Evidence on](../features/advertize-accepted-evidence.md#passing-evidence-on) for
+details.
+
+The tests for this are described in [caching cases](#caching-cases).
 
 Evidence keys MUST be matched without regard to case.
 
-Only Evidence that can change the Element's results is accepted, as
-[Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)
-requires, because the Pipeline's accepted Evidence decides the cache keys,
-the ETag and the Vary header.
+As [Advertise accepted
+Evidence](../features/advertize-accepted-evidence.md#flow-elements) requires, a
+key is only accepted if it can change the results of the Element. There is one
+exception, which is that `header.protocol` is still accepted when a fixed scheme
+is set.
 
-The first three keys are the three signature headers. `header.host` and
-`header.protocol` are not read for their own sake. They are the only
-Evidence from which the two derived components that RFC 9421 calls
-`@authority` and `@scheme` can be rebuilt, and the protocol draft requires
-a signer to cover either `@authority` or `@target-uri`. The three
-`server.request-` keys carry the request line, which `@method`, `@path`,
-`@query` and `@target-uri` are rebuilt from.
+`header.host` and `header.protocol` are needed for what RFC 9421 calls the
+`@authority` and `@scheme` derived components. (The protocol draft says that a
+signer has to cover either `@authority` or `@target-uri`.) Apart from the four
+scheme keys, there is no other Evidence that these can be built from. The
+request line, for `@method`, `@path`, `@query` and `@target-uri`, comes from
+`server.request-method`, `server.request-path` and `server.request-query`. The
+remaining three are the signature headers.
 
-A signature names the parts of the request it covers, and it may cover any
-request header. The Element reads a covered header only from the keys
-above. A signature that covers any other header reports Unverified with
-reason `ComponentUnavailable`, and the Element does not read that header
-from other Evidence, such as `header.content-type` supplied by the caller,
-or from the web request, which the web integration supplies as
-`server.http-request`
-([Populating Evidence](../features/web-integration.md#populating-evidence)).
-A header outside the accepted Evidence is outside the cache keys, the ETag
-and the Vary header, so if the Element read one, a cached Verified answer
-could be given for a request that differs from the one checked only in
-that header. So the rule that only Evidence that can change the Element's
-results is accepted holds without exception.
+In theory, a signature can cover any request header. This Element only reads the
+ones in the eight keys above though, so if anything else is covered then the
+result is Unverified with reason `ComponentUnavailable`. This is the case even
+if the header is available elsewhere, e.g. the caller has supplied
+`header.content-type` or it is in the web request that the web integration
+supplies as `server.http-request` ([Populating
+Evidence](../features/web-integration.md#populating-evidence)).
 
 ### Trusting forwarded Evidence
 
-A Pipeline whose [Cloud Request Engine](cloud-request-engine.md#processing)
-sends its Evidence to the cloud service takes the prefix off every key on
-the way, so the service receives `header.signature` as `query.signature`
-and `server.request-path` as `query.request-path`. The trust forwarded
-Evidence option, which is off unless set, lets the Element check a
-signature that reached a service this way.
+The operator of a Pipeline may want to send its Evidence on to another service
+of their own. If they use the [Cloud Request
+Engine](cloud-request-engine.md#processing) for this then the prefix is removed
+from every key on the way. For example, `header.signature` becomes
+`query.signature` and `server.request-method` becomes `query.request-method` by
+the time it gets to the service.
+
+The trust forwarded Evidence option allows the Element to check signatures that
+have arrived in this way. It is off unless set, and [the
+status](#a-signature-that-was-passed-on) will then show that a signature was
+passed on but not checked.
+
+Note that this only works for one hop. The service will [not send
+on](../features/advertize-accepted-evidence.md#passing-evidence-on) any keys
+that it received under `query.`, so if it calls another service then that one
+has no signature to check. It will report Absent, even if the first service has
+the option off and didn't check the signature either.
+
+The option is off in the 51Degrees Cloud service. Cloud customers that want to
+check signatures will need to add the Element to the Pipeline that receives the
+request, after Device Detection. The headers there are still as the agent sent
+them.
 
 With the option on, a request whose Evidence holds `query.signature` or
-`query.signature-input` is read wholly from the `query.` keys. Each of
-the eight keys this page names under `header.` or `server.` is read under
-`query.` with the same name, so `header.host` becomes `query.host` and
-`server.request-method` becomes `query.request-method`. A signature that
-covers a header which is not one of the eight names reports Unverified
-with reason `ComponentUnavailable`, as it does with the option off. A
-request whose Evidence holds neither key is read from
-the `header.` and `server.` keys as the rest of this page describes. The
+`query.signature-input` is read wholly from the `query.` keys. Each of the eight
+keys this page names under `header.` or `server.` is read under `query.` with
+the same name, so `header.host` becomes `query.host` and `server.request-method`
+becomes `query.request-method`. A signature that covers a header which is not
+one of the eight names reports Unverified with reason `ComponentUnavailable`, as
+it does with the option off. A request whose Evidence holds neither key is read
+from the `header.` and `server.` keys as the rest of this page describes. The
 two prefixes MUST NOT be mixed in one signature, because the `query.` keys
-describe the request that reached the Pipeline which forwarded them and
-the `header.` keys describe the request the service received, so a
-signature base built from both would be one that no agent signed.
+describe the request that reached the Pipeline which forwarded them and the
+`header.` keys describe the request the service received, so a signature base
+built from both would be one that no agent signed.
+
+If `query.signature` or `query.signature-input` only has spaces and tabs in it
+then it counts as empty, and an empty one is treated as if it is not there.
 
 The option MUST be off by default. A web integration turns query string
-parameters into Evidence under the `query.` prefix, so with the option on,
-a visitor could put a signature, a host and a path in the address of an
-ordinary page and have the Element check those in place of the request
-that actually arrived. A signature captured from a genuine agent on any
-site could then be replayed and reported as Verified, which is what
-covering `@authority` and the path exists to prevent. Forwarded Evidence
-and a typed query string cannot be told apart once they arrive, so the
-option is only for a service that knows it receives forwarded Evidence,
-and never for one that a browser can reach.
+parameters into Evidence under the `query.` prefix, so with the option on, a
+visitor could put a signature, a host and a path in the address of an ordinary
+page and have the Element check those in place of the request that actually
+arrived. A signature captured from a genuine agent on any site could then be
+replayed and reported as Verified, which is what covering `@authority` and the
+path exists to prevent. Forwarded Evidence and a typed query string cannot be
+told apart once they arrive, so the option is only for a service that knows it
+receives forwarded Evidence, and never for one that a browser can reach.
+
+The option MUST NOT be on in a service that can be called by anyone other than
+the operator's own servers.
+
+When the option is on, [the scheme reported by a
+gateway](#rebuilding-the-signature-base) will be used as well. This covers all
+three of the headers that a gateway can use. The gateway is only trusted for a
+header if it sets that header itself on every request, or removes the one from
+the sender. Take `Forwarded` for example. If the gateway passes it on without
+writing to it then the last element is the sender's own.
+
+A public site (i.e. one that a browser can reach) MUST NOT turn the option on,
+even if it is behind a gateway. The safe way to do this is with the [fixed
+scheme](#configuration-options). If the gateway takes HTTPS and calls the site
+over HTTP then set it to `https`.
+
+If this isn't done, the scheme will be the one that the gateway connected with
+(`http`, from `server.request-scheme`). A signature that was made for `https`
+will then come out as Invalid if it covers `@scheme`, `@target-uri`, or an
+`@authority` with port 80 or 443.
+
+Things are more complicated if the gateway accepts both HTTP and HTTPS but
+always calls the site over HTTP, as there is no single fixed scheme that will be
+correct. There are a few ways to handle this:
+
+- Have the gateway redirect all HTTP requests to HTTPS and only forward the ones
+  that it received over HTTPS. The fixed scheme is then `https`.
+- Have the gateway call the site with the same scheme that it was called with,
+  and leave the fixed scheme unset.
+- Use a separate private port or address for each of HTTP and HTTPS (that only
+  the gateway can call). Each will need its own Pipeline and fixed scheme.
+
+Every implementation SHOULD test passing the Evidence on. For this, set up a
+front Pipeline with an Agent Signature Element and a Cloud Request Engine, which
+calls a service that has the option on. Run everything twice, with the option
+off in the front Pipeline and then with it on (which a public site MUST NOT do).
+
+| The request that the front Pipeline received                                          | What it sends to the service                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `?host=other.example` in the address                                                   | `host` from the Host header only                  |
+| `?signature=` with a value in the address                                              | No `signature`                                    |
+| `?signature-input=` with a value in the address                                        | No `signature-input`                              |
+| All three in the address, and signature headers of its own                             | `host`, `signature`, and `signature-input` from the headers |
+| The same three as form fields of a POST body, and no signature headers                 | `host` from the Host header, and neither of the others |
+| `?host=other.example`, where the list from `evidencekeys` has `query.host`             | `host` from the Host header only                  |
+| `?host=other.example`, where a Flow Element of the operator's own accepts and publishes `query.host` | `host` from the Host header only. That Flow Element still gets `query.host` |
+| `?HOST=other.example` in the address                                                   | `host` from the Host header only                  |
+| `?protocol=` with a value in the address                                               | `protocol` from `header.protocol` only            |
+| `?request-method=GET` in the address of a POST request                                 | `request-method` with `POST`, from `server.request-method` |
+| `?signature-agent=` with a value in the address                                        | No `signature-agent`                              |
+| No parameter, and the application added `query.host` to the Evidence                   | `host` from the Host header only                  |
+| A POST request with a header `Request-Method: GET`, where a Flow Element accepts `header.request-method` | `request-method` with `POST`, from `server.request-method` |
+
+In all of these cases, usage sharing does not share the `query.` keys (either
+from the Evidence or from `server.http-request`) and the JavaScript Builder does
+not write them to its script.
+
+### A signature that was passed on
+
+It's possible for a service with the option off to be sent a forwarded
+signature. When this happens, the status is Unverified with reason
+`ForwardedNotTrusted`. The following all need to be true:
+
+- `header.signature` and `header.signature-input` are both missing or empty.
+- `query.signature` and `query.signature-input` are both present and neither is
+  empty.
+- The text `web-bot-auth` (in lowercase) appears in `query.signature-input`.
+
+In any other case, the two `query.` keys have no effect.
+
+The Element MUST only search for the text in the raw Evidence value. It MUST NOT
+parse either of the values or fetch anything.
+
+Only the two mandatory Properties have a value with this status. The Element
+MUST NOT set `IsCrawler` in the `device` Element Data either.
+
+The status is intended for the operator of the Pipeline that forwarded the
+signature, as that is the place to check it. Operators SHOULD NOT base any
+decisions on it.
+
+With the option off, the tests for every implementation SHOULD include the
+following. (In the table, "there" means that the value is not empty.) For the
+rows that give `ForwardedNotTrusted`, nothing is fetched and `IsCrawler` is
+unchanged.
+
+| Signature headers                | `query.signature` | `query.signature-input`           | Expected                              |
+| -------------------------------- | ----------------- | --------------------------------- | ------------------------------------- |
+| none                             | there             | none                              | Absent, `NoSignature`                 |
+| none                             | none              | there, with the text              | Absent, `NoSignature`                 |
+| none                             | there             | there, without the text           | Absent, `NoSignature`                 |
+| none                             | empty             | there, with the text              | Absent, `NoSignature`                 |
+| none                             | there             | only spaces                       | Absent, `NoSignature`                 |
+| none                             | there             | there, with `tag="web-bot-auth"`  | Unverified, `ForwardedNotTrusted`     |
+| both, empty                      | there             | there, with the text              | Unverified, `ForwardedNotTrusted`     |
+| none                             | there             | cannot be parsed, with the text   | Unverified, `ForwardedNotTrusted`     |
+| none                             | there             | there, with `tag="Web-Bot-Auth"`  | Absent, `NoSignature`                 |
+| none                             | there             | sent twice and joined into one value, with the text in the second | Unverified, `ForwardedNotTrusted` |
+| none                             | there, as a field of a POST form | the same, with the text | Unverified, `ForwardedNotTrusted`  |
+| none                             | there, as `QUERY.Signature` | there, as `QUERY.Signature-Input`, with the text | Unverified, `ForwardedNotTrusted` |
+| both, with a signature           | there             | there, with the text              | The answer for the signature headers  |
+| only one of the two              | there             | there, with the text              | Invalid, `Malformed`                  |
 
 ## Start-up activity
 
-The list of accepted Evidence and the list of Property metadata SHOULD be
-built on start-up rather than for each request.
+The accepted Evidence, the [published
+list](../features/advertize-accepted-evidence.md#published-list) and the list of
+Property metadata SHOULD all be built once on start-up, not for each request.
 
 The key directory cache and whatever the implementation uses to make HTTPS
 requests are created on start-up and released when the Element is disposed
@@ -183,7 +339,7 @@ never looks like an answer. Only `AgentSignature` and
 | **Name**                    | **Type**  | **Description**                                                                                                                                                       |
 |-----------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | AgentSignature              | string    | The outcome, one of `Absent`, `Invalid`, `Unverified`, `Timeout` and `Verified`. Always has a value.                                                                  |
-| AgentSignatureReason        | string    | Why the outcome is what it is, one of the 18 reason codes below. Always has a value.                                                                                  |
+| AgentSignatureReason        | string    | Why the outcome is what it is, one of the 19 reason codes in the table below. Always has a value.                                                                     |
 | AgentSignatureAgent         | string    | The `Signature-Agent` member value exactly as the agent sent it, for example `https://chatgpt.com`. Has a value once the header has been read.                        |
 | AgentSignatureKeyId         | string    | The `keyid` signature parameter, being the thumbprint of the key the agent signed with. Has a value once the signature has been paired with its parameters.           |
 | AgentSignatureAlgorithm     | string    | The RFC 9421 registry name of the algorithm settled on, or the name the agent asked for when the Element does not verify that algorithm.                              |
@@ -201,8 +357,15 @@ The Element also writes one Property of another Flow Element's Element
 Data, `IsCrawler` in the `device` Element Data of Device Detection, as
 [setting IsCrawler](#setting-iscrawler) describes.
 
-Where a Property has no value it MUST carry a message saying why. The
-messages are:
+Implementations MUST NOT add any messages to the ones below. When a signature
+lists a component twice, the message for headers that could not be read is used.
+
+NGINX, Varnish and HAProxy are a special case as these integrations are built on
+C only. They give their usual text for a Property with no value, and the message
+below is written to the log.
+
+Where a Property has no value it MUST carry a message saying why. The messages
+are:
 
 | **Situation**                                                          | **Message**                                                        |
 |------------------------------------------------------------------------|--------------------------------------------------------------------|
@@ -212,6 +375,7 @@ messages are:
 | The signature named no agent                                            | The signature named no agent, so there was nowhere to fetch a key from |
 | The signature covered nothing tying it to the request                   | The signature covered nothing that ties it to this request, so it was not checked. |
 | The agent carried its key set inline and inline key sets are off        | The agent sent its key with the request rather than publishing it, which this element does not accept. |
+| A signature was passed on and forwarded Evidence is not trusted         | The signature was not in the request headers, so this element did not check it. |
 | Any other outcome, where the signature simply did not carry the detail  | The signature did not carry this information                        |
 | Purpose, where the key directory was never read                         | The signature was not verified so the directory was not read        |
 | Purpose, where the key directory was read and says nothing              | The agent does not say what its keys are for                        |
@@ -398,10 +562,21 @@ the request carries a Web Bot Auth signature, as
 throw for any header content, whatever a sender puts in the three headers,
 and MUST NOT stop the Pipeline.
 
+If any of the three signature headers is empty after trimming the whole value
+then treat it as if it wasn't sent (see section 3.2 of [RFC
+9651](https://www.rfc-editor.org/rfc/rfc9651#section-3.2)).
+
 1. Neither `header.signature` nor `header.signature-input` is present,
    nor, where forwarded Evidence is trusted, `query.signature` or
    `query.signature-input`. Status **Absent**, reason `NoSignature`. Every
    other Property has no value.
+
+   If forwarded Evidence is not trusted and there is [a signature that was
+   passed on](#a-signature-that-was-passed-on) then the status will be
+   **Unverified** with reason `ForwardedNotTrusted` rather than Absent. As with
+   Absent, this MUST come from values that are constant between requests.
+
+   The Element SHOULD look at `query.signature-input` first.
 2. One of the two headers is present without the other, or either fails to
    parse, or the same label does not appear in both, or the
    `Signature-Agent` header fails to parse. Status **Invalid**, reason
@@ -528,6 +703,17 @@ joined onto the member as text, so a member ending in `?` or `#` would
 otherwise turn the well known path into a query or a fragment and let the
 sender choose the whole address fetched.
 
+If a member has an address to fetch then this MUST be a URI as defined by [RFC
+3986](https://www.rfc-editor.org/rfc/rfc3986). If not, the header is unreadable
+(`Malformed`). The same goes for any host that isn't one of the following:
+
+- A name. This has one or more labels separated by single dots. Each label
+  starts with a letter or digit ([RFC
+  1123](https://www.rfc-editor.org/rfc/rfc1123#section-2.1) section 2.1) and can
+  have up to 63 ASCII letters, digits, hyphens and underscores. The name MAY end
+  in a dot.
+- An IPv6 address in square brackets, with no zone identifier.
+
 The scheme MUST be `https`, and the sole exception is a `data:` URI of type
 `directory`. The protocol draft permits `http`, and this Element does not,
 because a key fetched over plain HTTP proves nothing about who sent it. A
@@ -592,10 +778,14 @@ strict form, such as one writing a space after a parameter semicolon.
   `MAX_SIGNATURE_BASE_BYTES`. The limit applies whatever the identifiers
   are, so it holds for identifiers that differ only in their `key`. The
   base of a Web Bot Auth signature is a few hundred bytes.
-- A header component named by one of the
-  [accepted Evidence](#accepted-evidence) keys is taken from that Evidence.
-  The value is trimmed of surrounding space, and a header seen more than
-  once is joined with `, `.
+- For a header component that is one of the [eight accepted
+  Evidence](#accepted-evidence) keys, use the value of that Evidence with any
+  surrounding space removed. Headers that were sent more than once are joined
+  with `, `, including any empty ones (section 2.1 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.1)). In `Signature` and
+  `Signature-Input` an empty one beside another leaves a stray comma, which
+  fails to parse as in section 4.2.2 of [RFC
+  9651](https://www.rfc-editor.org/rfc/rfc9651#section-4.2.2).
 - Any other header component MUST make the signature report Unverified
   with reason `ComponentUnavailable`, and MUST NOT be read from other
   Evidence or from `server.http-request`, because a header outside the
@@ -623,30 +813,245 @@ strict form, such as one writing a space after a parameter semicolon.
 - The `req` parameter names part of a related request, which only arises
   when signing a response, so a request component carrying it cannot be
   rebuilt.
-- `@authority` is built from the Host header as RFC 9421 section 2.2.3
-  describes, being the host lowercased with a port removed where the port is
-  the default one for the scheme. A host written in square brackets, as an
-  IPv6 address is, keeps its brackets and only a port after the closing
-  bracket is removed.
-- `@scheme` is the value of `header.protocol` lowercased.
-- `@method` is the value of `server.request-method`. `@path` is the value
-  of `server.request-path`. `@query` is the value of
-  `server.request-query` with a leading `?` added, and where the key is
-  present with an empty value the component is `?` alone, as RFC 9421
-  section 2.2.7 requires. `@target-uri` is assembled from the scheme, the
-  authority, the path and the query. These four Evidence keys are defined
-  in [web integration](../features/web-integration.md#populating-evidence),
-  and the values are the request line byte for byte, because one changed
-  byte makes a valid signature read as invalid. Where a covered component
-  names an Evidence key the request does not carry, the signature reports
-  Unverified with reason `ComponentUnavailable`, which is also the answer
-  in an implementation whose web integration does not yet supply the
-  request line (the .NET web integration does not today, tracked in
-  [pipeline-dotnet #374](https://github.com/51Degrees/pipeline-dotnet/issues/374)).
+- `@authority` is built from `header.host` as in section 2.2.3 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.3).
+- `header.host` has the authority of the request, but without the user if there
+  is one. See section 3.2.2 (and 3.3) of [RFC
+  9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) for HTTP/1.1, and
+  section 8.3.1 of [RFC
+  9113](https://www.rfc-editor.org/rfc/rfc9113#section-8.3.1) for HTTP/2. If
+  there is no host in it, e.g. `:8080`, then `@authority` and `@target-uri`
+  can't be rebuilt.
+- The order for working out `@scheme` is described below. Spaces and tabs around
+  the value are removed first (but not inside quotes in `Forwarded`) and it's
+  converted to lowercase as in section 2.2.4 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.4). The scheme from a
+  request target like `https://example.com/page` is not used, because section
+  7.4 of [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-7.4) ties
+  `https` to a secured connection.
+- Gateways report the scheme that they were called with in `X-Origin-Proto`,
+  `X-Forwarded-Proto` or the `proto` parameter of `Forwarded` (section 5.4 of
+  [RFC 7239](https://www.rfc-editor.org/rfc/rfc7239#section-5.4)). These are
+  only used for `@scheme` if [forwarded Evidence is
+  trusted](#trusting-forwarded-evidence).
+- For `Forwarded`, only the last element that is not empty is used as that's the
+  one from the trusted gateway (sections
+  [4](https://www.rfc-editor.org/rfc/rfc7239#section-4) and 8.1 of RFC 7239). If
+  it doesn't have a `proto` then an earlier element MUST NOT be read to find
+  one.
+- An error in any element means that `Forwarded` can't be parsed. The grammar is
+  in section 4 of [RFC 7239](https://www.rfc-editor.org/rfc/rfc7239#section-4)
+  and section 5.6 of [RFC
+  9110](https://www.rfc-editor.org/rfc/rfc9110#section-5.6). We take "MUST NOT
+  occur more than once per field-value" to mean once in each element.
+- `X-Forwarded-Proto` can also be a list. The last value is used here too, even
+  if it is empty. (There's no RFC for this one.)
+- The scheme MUST be read in the order below. This is based on section 3.3 of
+  [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.3), which takes it
+  from configuration or a trusted gateway if possible and otherwise from the
+  connection. The RFC doesn't say which of the first two comes first, or when to
+  give up as in step 2, so we chose this.
+  1. The [fixed scheme](#configuration-options), if one is set.
+  2. The scheme that the gateway gives in the three headers, if forwarded
+     Evidence is trusted. The scheme is not known if any of
+     these is true:
+     - two of the headers give different schemes
+     - `X-Origin-Proto` holds a comma-separated list
+     - one of the headers is present but is empty, cannot be parsed, or gives
+       anything but `http` or `https`
 
-A signature covering `@authority` and `signature-agent`, which is what the
-protocol draft's own example and the published test vectors do, can always
-be rebuilt.
+     If a well-formed `Forwarded` has no `proto` in its last element, carry on
+     with the other two headers and then the next step.
+  3. [The scheme of the
+     connection](../features/web-integration.md#populating-evidence),
+     `server.request-scheme`, if there was none from a gateway.
+  4. `header.protocol`, if there is no `server.request-scheme` key. The Evidence
+     might have been supplied by a caller, or by a web integration that does not
+     supply `server.request-scheme`. If it has any of `header.forwarded`,
+     `header.x-origin-proto` and `header.x-forwarded-proto`, whatever the value,
+     then `header.protocol` can be what that header says, so the scheme is not
+     known. This is also why a web integration and this Element SHOULD be
+     updated together.
+  5. No `header.protocol` either, so the scheme is not known.
+- The scheme is also not known if the key being read is `server.request-scheme`,
+  `header.protocol`, or `query.protocol` and it is empty or anything but `http`
+  or `https`. This is our choice too. Don't go on to a later step in this case,
+  or in the ones listed in step 2.
+- Without a known scheme there is no default port (the RFCs don't cover this),
+  and an implementation MUST NOT assume one. This means that signatures that
+  cover `@scheme` or `@target-uri`, or `@authority` if the port is 80 or 443,
+  are reported as Unverified with reason `ComponentUnavailable`. `@authority`
+  can still be rebuilt with any other port (or no port).
+- Forwarded signatures use `query.protocol` instead of this order, and the
+  scheme is not known without that key. A forwarded `query.request-scheme` is
+  ignored. The protocol may have come from a header, which [web
+  integration](../features/web-integration.md#populating-evidence) allows, and
+  any result that depends on the scheme is only as reliable as that header.
+- The [callback URL](javascript-builder.md#callback-url) of the JavaScript
+  Builder Element doesn't use this order. It takes its protocol from
+  `header.protocol`, whether or not forwarded Evidence is trusted, because
+  browsers [block](https://www.w3.org/TR/mixed-content/#should-block-fetch) an
+  `http` callback from an `https` page.
+- The base is ASCII text. A component with a character outside ASCII in its
+  value cannot be rebuilt (Unverified, reason `ComponentUnavailable`), and the
+  character MUST NOT be replaced by another.
+- `@method` is the value of `server.request-method`, and `@path` that of
+  `server.request-path`.
+- `@query` is the value of `server.request-query` with a leading `?` added, even
+  if there's nothing after it (RFC 9421 section 2.2.7).
+- `@target-uri` is assembled from the scheme, `@authority` (so without an empty
+  or default port), the path and the query (section 2.2.2 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.2)).
+- See [web integration](../features/web-integration.md#populating-evidence) for
+  the Evidence keys used here. The three `server.request-` ones above have the
+  request line byte for byte. If the Evidence does not have all three
+  `server.request-` keys, an implementation MAY take the three from
+  `server.http-request` if they are all there.
+- Signatures that cover a component whose Evidence key is missing report
+  Unverified with reason `ComponentUnavailable`, e.g. if the web integration
+  does not supply the request line.
+- For `CONNECT` and `OPTIONS *` there is no path in the target, so `@path` is
+  `/`, the same as for any empty path (section 2.2.6 of [RFC
+  9421](https://www.rfc-editor.org/rfc/rfc9421#section-2.2.6)). `OPTIONS *` is
+  our choice, as section 4.2.3 of [RFC
+  9110](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.3) is for a path "not
+  being used as the target of an OPTIONS request".
+
+### Scheme cases
+
+The rules above are complicated enough that every implementation SHOULD test
+them with these cases. For a signature that was not forwarded:
+
+| Fixed scheme | Trusted | Gateway headers                                            | `server.request-scheme` | `header.protocol` | Scheme    |
+| ------------ | ------- | ---------------------------------------------------------- | ----------------------- | ----------------- | --------- |
+| `https`      | no      | none                                                       | `http`                  | `http`            | `https`   |
+| `https`      | yes     | `X-Forwarded-Proto`: `http`                                | `http`                  | `http`            | `https`   |
+| none         | no      | none                                                       | `https`                 | `http`            | `https`   |
+| none         | no      | `X-Forwarded-Proto`: `https`                               | `http`                  | `https`           | `http`    |
+| none         | no      | none                                                       | none                    | `https`           | `https`   |
+| none         | no      | `X-Origin-Proto`: `https`                                  | none                    | `https`           | not known |
+| none         | no      | `X-Origin-Proto`, empty                                    | none                    | `https`           | not known |
+| none         | no      | `Forwarded`: `for=192.0.2.1`                               | none                    | `https`           | not known |
+| none         | no      | none                                                       | none                    | none              | not known |
+| none         | no      | none                                                       | `HTTPS`                 | `http`            | `https`   |
+| none         | no      | none                                                       | empty                   | `https`           | not known |
+| none         | no      | none                                                       | `ftp`                   | `https`           | not known |
+| none         | no      | none                                                       | none                    | `HTTPS`           | `https`   |
+| none         | no      | none                                                       | none                    | empty             | not known |
+| none         | no      | none                                                       | none                    | `ftp`             | not known |
+| none         | yes     | none                                                       | `http`                  | `http`            | `http`    |
+| none         | yes     | `X-Forwarded-Proto`: `https`                               | `http`                  | `https`           | `https`   |
+| none         | yes     | `X-Forwarded-Proto`: `http`                                | `https`                 | `https`           | `http`    |
+| none         | yes     | `X-Forwarded-Proto`: `HTTPS`                               | `http`                  | `http`            | `https`   |
+| none         | yes     | `X-Forwarded-Proto`: `http, https`                         | `http`                  | `http`            | `https`   |
+| none         | yes     | `X-Forwarded-Proto`: `https,`                              | `http`                  | `http`            | not known |
+| none         | yes     | `X-Forwarded-Proto`: `https, `                             | `http`                  | `http`            | not known |
+| none         | yes     | `X-Origin-Proto`: `http, https`                            | `http`                  | `http`            | not known |
+| none         | yes     | `X-Origin-Proto`: `https`, `X-Forwarded-Proto`: `http`     | `http`                  | `https`           | not known |
+| none         | yes     | `X-Origin-Proto`: `https`, `X-Forwarded-Proto`: `https`    | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `proto=http, proto=https`                     | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `proto=https,`                                | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `proto=http, , proto=https, ,`                | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `, ,`                                         | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto=https`, `X-Forwarded-Proto`: `http`    | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto=https, for=192.0.2.1`                  | `http`                  | `http`            | `http`    |
+| none         | yes     | `Forwarded`: `proto=https, ;`                              | `http`                  | `http`            | `http`    |
+| none         | yes     | `Forwarded`: `proto=https, for=192.0.2.1`                  | none                    | `https`           | not known |
+| none         | yes     | `Forwarded`: `for=192.0.2.1`, `X-Forwarded-Proto`: `https` | `http`                  | `https`           | `https`   |
+| none         | yes     | `Forwarded`: `proto="https`                                | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto=http , proto=https`                    | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `for="[2001:db8::1]";proto="https"`           | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `for,proto=https`                             | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `Proto=https`                                 | `http`                  | `http`            | `https`   |
+| none         | yes     | `Forwarded`: `proto=https;proto=https`                     | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto=https;PROTO=https`                     | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `for=192.0.2.1;for=192.0.2.2;proto=https`     | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto = https`                               | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `for=192.0.2.1; proto=https`                  | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `for=192.0.2.1 ;proto=https`                  | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `for=[2001:db8::1];proto=https`               | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto=" https"`                              | `http`                  | `http`            | not known |
+| none         | yes     | `Forwarded`: `proto="\https"`                              | `http`                  | `http`            | `https`   |
+| none         | yes     | `X-Forwarded-Proto`, empty                                 | `http`                  | `http`            | not known |
+| none         | yes     | `X-Forwarded-Proto`: `ftp`                                 | `http`                  | `http`            | not known |
+| none         | yes     | none                                                       | none                    | none              | not known |
+| none         | yes     | none                                                       | `ftp`                   | `https`           | not known |
+
+For a signature that was forwarded (the fixed scheme and the other keys can be
+anything):
+
+| `query.protocol` | Scheme    |
+| ---------------- | --------- |
+| `https`          | `https`   |
+| `http`           | `http`    |
+| `HTTPS`          | `https`   |
+| empty            | not known |
+| `ftp`            | not known |
+| none             | not known |
+
+The web integration's part SHOULD be tested too, with a Flow Element that accepts
+`server.request-scheme`:
+
+| Request line       | Connection             | `header.protocol` | `server.request-scheme` | Scheme    |
+| ------------------ | ---------------------- | ----------------- | ----------------------- | --------- |
+| cannot be supplied | over TLS               | `http`            | `https`                 | `https`   |
+| cannot be supplied | not over TLS           | `https`           | `http`                  | `http`    |
+| supplied           | the server cannot tell | `https`           | empty                   | not known |
+| cannot be supplied | none                   | none              | none                    | not known |
+
+No fixed scheme, forwarded Evidence not trusted, and no gateway headers.
+`header.protocol` in the third row can come from a request target that is a full
+address.
+
+`@authority` then depends on the scheme. It is built from `query.host` for a
+forwarded signature:
+
+| `header.host`      | Scheme `http`      | Scheme `https`     | Scheme not known       |
+| ------------------ | ------------------ | ------------------ | ---------------------- |
+| `example.com`      | `example.com`      | `example.com`      | `example.com`          |
+| `example.com:`     | `example.com`      | `example.com`      | `example.com`          |
+| `example.com:8080` | `example.com:8080` | `example.com:8080` | `example.com:8080`     |
+| `example.com:80`   | `example.com`      | `example.com:80`   | `ComponentUnavailable` |
+| `example.com:443`  | `example.com:443`  | `example.com`      | `ComponentUnavailable` |
+
+### Caching cases
+
+Every implementation SHOULD test these cases with the JSON or the JavaScript
+endpoint of a [web
+integration](../features/web-integration.md#cache-header-detail). Use a Pipeline
+where no other Flow Element accepts the four keys. The Evidence is the same in
+both requests apart from the one key named.
+
+Keep `header.protocol` the same as well. A web integration can take it from
+`X-Origin-Proto` or `X-Forwarded-Proto`. Either:
+
+- Give the Evidence to the Pipeline directly (the `server.request-scheme` row
+  needs this).
+- Send both requests over TLS to an integration that takes `https` from the
+  connection whatever those headers say.
+
+The results below are for that condition only, including the row for a fixed
+scheme:
+
+| Fixed scheme | Trusted   | The key that differs       | First request | Second request | ETags     |
+| ------------ | --------- | -------------------------- | ------------- | -------------- | --------- |
+| none         | yes or no | `server.request-scheme`    | `http`        | `https`        | different |
+| none         | yes or no | `header.forwarded`         | `proto=http`  | `proto=https`  | different |
+| none         | yes or no | `header.x-origin-proto`    | `http`        | `https`        | different |
+| none         | yes or no | `header.x-forwarded-proto` | `http`        | `https`        | different |
+| `https`      | yes or no | any one of the four        | as above      | as above       | the same  |
+
+When the three headers are in Vary:
+
+| Fixed scheme | Trusted   | `Forwarded`, `X-Origin-Proto`, and `X-Forwarded-Proto` in Vary |
+| ------------ | --------- | -------------------------------------------------------------- |
+| none         | yes       | all three                                                      |
+| none         | no        | none of them                                                   |
+| `https`      | yes or no | none of them                                                   |
+
+If another Flow Element accepts and publishes `header.x-forwarded-proto` then
+the Vary header names `X-Forwarded-Proto` in every one of these cases. The other
+two headers stay as in the table.
 
 ### Obtaining the key
 
@@ -757,10 +1162,34 @@ The fetch itself:
   key. Each key carries `kty` and, depending on the key type, `kid`, `use`,
   `alg`, `crv`, `x`, `y`, `n` and `e`, and MAY carry `nbf` and `exp`. The
   top level `purpose` and `signature_agent` fields are kept.
+- A host name can have several addresses, and the drafts leave open which to
+  use. The Element's own client goes through the ones that it may connect to in
+  the order the resolver gave, or IPv4 first in languages that look up each
+  family separately.
+
+  The Element's own client MUST try at most eight in one fetch, i.e. the first
+  eight in that order that pass the address check, including repeats and both
+  families. The connect timeout is an equal share of the fetch time left between
+  those still to try, so the last one can use all of it. Neither of these can be
+  configured. TLS and the response use the time that remains, up to the fetch
+  timeout for the whole fetch.
+
+  The order, the shares and the limit of eight are our choice. [RFC
+  1123](https://www.rfc-editor.org/rfc/rfc1123#section-2.3) section 2.3 says
+  that applications "SHOULD be prepared to try multiple addresses from the list
+  until success is obtained", but neither it nor [RFC
+  8305](https://www.rfc-editor.org/rfc/rfc8305) says how many. Unlike the client
+  in RFC 8305, ours does not sort the addresses, and one attempt ends before the
+  next starts.
+
+- A key directory or an agent card MUST NOT be read if its JSON nests objects
+  and arrays more than 64 levels deep, counting the outermost one.
 - `nbf` and `exp` are Unix seconds. A value above 100,000,000,000 is a time
   more than a thousand years away, so implementations MUST read such a value
   as milliseconds, divide it by 1,000 and log the fact at debug level. At
   least one published directory serves milliseconds.
+- In the signature over a directory response, header components with the `key`
+  parameter cannot be rebuilt and the directory is unavailable.
 - The `keyid` from the signature is matched first against the thumbprint
   worked out from each key, and then against the `kid` that the directory
   gives each key. The protocol draft says `keyid` carries the thumbprint,
@@ -813,21 +1242,9 @@ A card reaches the result in two ways:
 1. The `Signature-Agent` member has type `cimd`. The card is the thing
    fetched and its keys are the directory. Where the card cannot be read,
    the status is Unverified with reason `DirectoryUnavailable`.
-2. One or more registries of cards are configured. A registry is a plain
-   text document listing one card address per line, where a `#` starts a
-   comment and blank lines are skipped. Each listed address MUST pass the
-   same address checks as every other fetched address, because although
-   the registry's own address is configured by the operator, the lines
-   are whatever the registry served, and a line that fails the checks is
-   dropped. Each card is fetched once and indexed by its `jwks_uri`. The
-   registries are read once for the life of the process, so a registry or
-   card that cannot be fetched at that read, for any reason, is not
-   retried until the process restarts. Implementations MUST document this
-   to users, because unlike a key directory fetch, which is retried and
-   recovers on its own, a failure here persists after the fault is dealt
-   with, and only the card Properties are affected. When a signature
-   of type `directory` or `jwks_uri` resolves to a key address that matches
-   an indexed card, the card Properties are populated from that card.
+2. One or more registries of cards are configured, and one of them has a card
+   that matches the signature. Only the card Properties are populated from it.
+   See [agent card registries](agent-card-registries.md).
 
 A card that cannot be fetched MUST NOT change the signature status. The card
 Properties simply have no value.
@@ -852,15 +1269,44 @@ parameter:
 - Where neither names an algorithm, the algorithm is unsupported and the
   name reported is whatever the key said about itself.
 
-`ed25519`, `rsa-pss-sha512` and `ecdsa-p256-sha256` MUST be verified. Any
-other name, `hmac-sha256` included, reports Unverified with reason
+`ed25519`, `rsa-pss-sha512` and `ecdsa-p256-sha256` MUST be verified. Any other
+name, `hmac-sha256` included, reports Unverified with reason
 `UnsupportedAlgorithm`. `hmac-sha256` is never verified because the protocol
-draft forbids shared secrets for signing requests, and a request that
-arrives signed that way points at a misconfigured agent, so it SHOULD be
-logged at warning level once for each key id rather than on every request.
+draft forbids shared secrets for signing requests, and a request that arrives
+signed that way points at a misconfigured agent, so it SHOULD be logged at
+warning level once for each key id rather than on every request.
+
+Failed fetches of a key directory or an agent card are logged in the same way,
+once for each address and kind of document, up to a fixed number and at debug
+level after that. No more than 200 characters of the address are written, with
+non-printable characters, backslashes and `'` escaped.
+
+The following are only logged at debug level, and do not count towards the fixed
+number:
+
+- addresses that the Element refuses to fetch, or doesn't start a fetch for
+  because too many are running
+- fetches that are stopped by the Element being disposed, or that fail after
+  that
+
+Some languages can't keep a count across processes. In that case the limit is
+kept with 1,000 slots, and if the slot for an address is taken then it's logged
+at debug level.
+
+The `hmac-sha256` warning also stops at a fixed number of key ids and is at
+debug level after that. The key id is escaped and cut like the address.
+
+All of these counts are reset after 60 minutes (monotonic clock). Anything that
+is still failing is then logged as a warning again. Implementations that log the
+first `Timeout` for each directory do the same with that.
 
 Notes for implementers:
 
+- Keys that are not in the form given in section 4.1 of [RFC
+  7517](https://www.rfc-editor.org/rfc/rfc7517#section-4.1) and either sections
+  6.2.1 and 6.3.1 of [RFC
+  7518](https://www.rfc-editor.org/rfc/rfc7518#section-6.2.1) or section 2 of
+  [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037#section-2) can't be read.
 - RSA-PSS uses a salt the same length as the hash, being 64 bytes, as
   RFC 9421 section 3.3.1 specifies.
 - ECDSA signatures are the 64 byte pairing of r and s that RFC 9421 section
@@ -895,6 +1341,7 @@ Notes for implementers:
 | InlineDirectory      | Unverified | The agent carried its key set inline in a `data:` URI and the Element is not configured to accept that. |
 | UnboundSignature     | Invalid    | The signature covered neither `@authority` nor `@target-uri`, so nothing ties it to this request and one captured elsewhere could be replayed here. |
 | ComponentUnavailable | Unverified | The signature covered part of the request that the Element does not read, or that the Evidence the Pipeline holds cannot rebuild. |
+| ForwardedNotTrusted  | Unverified | The request had no signature headers, but [a signature was passed on](#a-signature-that-was-passed-on) in its parameters, and this service does not check one passed on by another server. |
 | DirectoryPending     | Timeout    | The key directory was still being fetched when the wait budget ran out.                                |
 | DirectoryUnavailable | Unverified | The key directory could not be fetched or could not be read.                                           |
 | UnknownKey           | Invalid    | The key directory was read and holds no key with the key id the signature names, which is evidence that the key was withdrawn. |
@@ -937,7 +1384,8 @@ network call MUST NOT be made while a lock is held.
 | Registry                        | yes                   | yes          | none                    | The address of a registry of agent cards. More than one MAY be configured.                                                       |
 | Allow the older Signature-Agent | yes                   | yes          | true                    | Whether the bare quoted string form of the `Signature-Agent` header, which the earlier drafts used, is accepted.                  |
 | Allow inline directory          | yes                   | yes          | false                   | Whether a key set carried inline in a `data:` URI is accepted. Off by default, because an inline key set is chosen by whoever sent the request, so a signature that checks out against it says nothing about which agent sent the request. Turn it on only where every caller is already trusted, such as a test harness. |
-| Trust forwarded Evidence        | yes                   | yes          | false                   | Whether a signature forwarded under the `query.` prefix is checked, as [trusting forwarded Evidence](#trusting-forwarded-evidence) describes. Off by default, because with it on a visitor could put a captured signature in a query string and have it reported as Verified. Turn it on only in a service that receives forwarded Evidence and that no browser can reach. |
+| Trust forwarded Evidence        | yes                   | yes          | false                   | Whether a signature forwarded under the `query.` prefix is checked, as [trusting forwarded Evidence](#trusting-forwarded-evidence) describes. With it off, [a signature that was passed on](#a-signature-that-was-passed-on) reports `ForwardedNotTrusted`. Off by default, because with it on a visitor could put a captured signature in a query string and have it reported as Verified. Turn it on only in a service of the operator's own that only the operator's servers can call. It has to be the first service that the signature is sent to, because a service does not send on what it received under `query.`. It also decides whether [the scheme a gateway gives](#rebuilding-the-signature-base) counts. A public site behind a gateway MUST NOT turn it on, and sets the fixed scheme instead. |
+| Fixed scheme                    | yes                   | yes          | none                    | The scheme that every request to the site is taken to have when [the signature base is rebuilt](#rebuilding-the-signature-base), exactly `http` or `https`. Any other value MUST be refused when the Element is built. Set it where a gateway takes HTTPS and calls the site over HTTP, so that no header has to be trusted for the scheme. On a public site this is the safe way to give the scheme. |
 | Maximum response size           | yes                   | yes          | 262,144 bytes           | The most that is read from a key directory, agent card or registry response before the fetch is abandoned.                       |
 
 Every period MUST be checked when the Element is built, and a negative

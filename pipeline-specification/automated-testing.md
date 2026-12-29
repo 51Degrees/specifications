@@ -392,7 +392,8 @@ Engine's Properties include `IsCrawler` unless the line says otherwise:
   read, for a tagged `Signature-Input` member whose label is not in
   `Signature`, and for a `tag` written as a Token
 - check the same for a signature under the `query.` keys where forwarded
-  Evidence is not trusted, which reports Absent
+  Evidence is not trusted, which reports Unverified with reason
+  `ForwardedNotTrusted`
 - check that a request with several signatures, one of them tagged
   `web-bot-auth`, gives `IsCrawler` true
 - check that a Web Bot Auth signature leaves every other Property of the
@@ -558,3 +559,27 @@ Things to check:
 - operation of the JSON and JavaScript Engines
   - operation of the JavaScript that is produced  
 - operation of the Sequence Element
+
+### AgentSignature, a signature that was passed on
+
+- with forwarded Evidence not trusted, check each
+  [case of a signature that was passed on](pipeline-elements/agent-signature-element.md#a-signature-that-was-passed-on):
+  - a signed link with `signature` alone reports Absent with reason `NoSignature`
+  - both parameters without the text `web-bot-auth` report the same
+  - both parameters with that text report Unverified with reason
+    `ForwardedNotTrusted`
+  - the same parameters beside the request's own signature headers report what the
+    headers alone report
+  - an empty parameter counts as one that is not there
+  - a parameter sent twice, and form fields of a POST body
+  - the text in another letter case, and a key in another letter case
+- check that a request that reports `ForwardedNotTrusted` causes no fetch and gives
+  no other Property a value
+- check that it leaves `IsCrawler` in the `device` Element Data as it was
+- check, with forwarded Evidence trusted and not trusted, that the published list has
+  no `query.` form of the eight names
+- check each
+  [case of a front Pipeline](pipeline-elements/agent-signature-element.md#trusting-forwarded-evidence)
+  with the Cloud Request Engine, usage sharing, and the JavaScript Builder
+- check that two requests that differ in one of the two parameters have different
+  ETags

@@ -291,11 +291,11 @@ of each Property would be unknown and a wrong type is worse than none.
 
 ### Consequences for consumers of the Engine
 
-When discovery succeeds at build time (the normal case), consumers that read the
-Engine while the Pipeline is assembled - the pipeline-wide accepted-Evidence
-filter (used for the web `Vary` header), the SetHeaders element (client-hints
-`Accept-CH`), and Property-metadata introspection - see correct, complete data
-before the first request.
+Discovery normally succeeds at build time. The headers for the web `Vary`
+header, the keys and Properties that the SetHeaders element reads (client-hints
+`Accept-CH`) and the Property metadata can then be read from the Engine while
+the Pipeline is being assembled, and are correct and complete before the first
+request.
 
 After a transient discovery failure, the built Engine advertises empty accepted
 Evidence and empty Property metadata until a first-use retry succeeds. Consumers
@@ -332,11 +332,10 @@ ready to process Flow Data even when the cloud was perfectly healthy:
   accepted-Evidence filter and empty Property metadata until its first `Process`,
   which is a broken abstraction.
 - Consumers that read the Engine when the Pipeline is assembled, before any
-  `Process`, saw nothing. The pipeline-wide accepted-Evidence filter (used for the
-  web `Vary` header) and the SetHeaders element read the Engine's advertised keys
-  and Properties at Pipeline-build time, so under lazy loading they were empty, and
-  features such as the client-hints `Accept-CH` headers did not work on the first
-  request.
+  `Process`, saw nothing. Client-hints `Accept-CH` headers, for example, did not
+  work on the first request. The SetHeaders element and the web `Vary` header
+  use the Engine's advertised keys and Properties at Pipeline-build time, and
+  these were empty under lazy loading.
 - Metadata introspection before the first `Process` returned wrong, empty answers.
 - It hid configuration errors: an invalid Resource Key only surfaced on the
   first request, in whatever context happened to trigger it, instead of at
@@ -356,11 +355,10 @@ above is recommended so a Pipeline can also be built entirely offline.
 
 ## Processing
 
-The Engine processes Flow Data by making an HTTP request to the server with
-the Evidence values in the Flow Data, apart from the reserved names, the web
-request view and the Evidence that usage sharing never shares, all described
-below. The HTTP API used for access to 51Degrees servers is
-defined at <https://cloud.51degrees.com/api-docs/index.html>.
+The Engine processes Flow Data by making an HTTP request to the server with the
+Evidence values in the Flow Data, minus the exclusions in this section. The HTTP
+API used for access to 51Degrees servers is defined at
+<https://cloud.51degrees.com/api-docs/index.html>.
 
 The Engine builds the request from the Evidence while it processes, on the
 thread that processes the Flow Data. It then starts the HTTP request, adds its
@@ -396,18 +394,20 @@ returns, so it also sends Evidence the server does not list. What the server
 uses changes over time, and knowing about the other Evidence is important to
 continued optimization.
 
-The request MUST NOT carry Evidence that the
-[Usage Sharing Element](usage-sharing-element.md) never shares, so the remote
-server is sent no more than usage sharing could send it, with the one
-exception for `id.email` and `id.salt` below. That Evidence is
-every key for which the usage sharing filter function returns false whatever
-the configuration and even when all Evidence is shared, as
-[Shared Evidence](usage-sharing-element.md#shared-evidence) defines it. The
-same rules apply here, with keys compared without regard to case, and they
-apply whether or not the Pipeline has a Usage Sharing Element. The Engine MUST
-therefore leave out of the request:
+The request MUST NOT carry Evidence that the [Usage Sharing
+Element](usage-sharing-element.md) never shares. This means that the remote
+server gets no more than usage sharing could send it, except for `id.email` and
+`id.salt` (see below). The same rules apply here, with or without a Usage
+Sharing Element in the Pipeline.
+
+[What is never shared](usage-sharing-element.md#what-is-never-shared) has the
+list, being every key for which the usage sharing filter function always returns
+false, even when all Evidence is shared. Matching is case-insensitive here too.
+The Engine MUST therefore leave out of the request:
 
 - `header.cookie`, the Cookie header of the request.
+- `header.authorization` and `header.proxy-authorization`.
+- The query string of `header.referer`. The rest of its value is sent.
 - Any key whose prefix is `cookie.` and whose field does not start with `51D_`.
 - `request-query` and `request-path`, matched as the whole key or after a `.`,
   such as `server.request-query` and `server.request-path`.
@@ -423,22 +423,52 @@ therefore leave out of the request:
   [Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)
   describes. The Cloud Request Engine is itself a Flow Element in the
   Pipeline, so a `query.` key in its accepted Evidence is accepted.
+- The eight `query.` keys in [Passing Evidence
+  on](../features/advertize-accepted-evidence.md#passing-evidence-on), even if a
+  Flow Element accepts them (including this one). Headers with the same names,
+  such as `header.signature` and `header.host`, are sent like any other, with
+  one exception:
+- `header.request-method`. See the same section for why. `server.request-method`
+  is sent.
 
-These rules are applied to the Evidence keys before their prefixes are
-removed. The rules of the Usage Sharing Element that depend on its
-configuration, such as its header block list, do not apply to the request.
-Apart from the keys above, every header other than Cookie, and every cookie
-whose name starts with `51D_`, is still sent when the `evidencekeys` request
-does not list it.
+Leaving out the eight `query.` keys means that:
+
+- The service sees the header with the same name instead of the parameter, or
+  `server.request-method` in the case of the method. If the request doesn't have
+  one then the service gets nothing.
+- Values that the application itself added under one of these keys are also left
+  out. There is no option to keep them.
+- A service that received them under `query.` doesn't send them on to a further
+  service. If [trust forwarded
+  Evidence](agent-signature-element.md#trusting-forwarded-evidence) is off in
+  the first service and on in the second then neither checks the signature, and
+  the second reports Absent.
+
+[`server.request-scheme`](../features/web-integration.md#populating-evidence),
+`header.forwarded`, `header.x-origin-proto`, and `header.x-forwarded-proto` MUST
+also be left out by the Engine, unless the key is in its own [accepted
+Evidence](#accepted-evidence). (Usage sharing does share these, like the method
+and other headers) A service cannot use them for a signature that was passed on.
+
+The Cloud service [doesn't check a passed-on
+signature](agent-signature-element.md#trusting-forwarded-evidence) in any case.
+If the operator has a service of their own that does, it [uses the
+protocol](agent-signature-element.md#rebuilding-the-signature-base), which the
+request already carries.
+
+These rules are applied to the Evidence keys before their prefixes are removed.
+The rules of the Usage Sharing Element that depend on its configuration, such as
+its header block list, do not apply to the request. Apart from the keys above,
+every other header, and every cookie whose name starts with `51D_`, is still
+sent when the `evidencekeys` request does not list it.
 
 The server can handle Evidence in a number of different forms, but where
-possible, URL-encoded form data will be used. This is constructed
-by adding the [credentials](#credentials) that were configured, being the
-Resource Key using the key `resource` and the License Key using the key
-`license`, then the [Requested Properties](#requested-properties) using the
-key `values` where a list was configured, then adding each value from the
-Flow Data Evidence apart from the reserved names, the web request view and the
-Evidence that usage sharing never shares.
+possible, URL-encoded form data will be used. This is constructed by adding the
+[credentials](#credentials) that were configured, being the Resource Key using
+the key `resource` and the License Key using the key `license`, then the
+[Requested Properties](#requested-properties) using the key `values` where a
+list was configured, then adding each value from the Flow Data Evidence apart
+from the exclusions in this section.
 
 The remote server advertises `query.values` among its accepted Evidence keys,
 so a value in the Flow Data Evidence could otherwise collide with the Property
