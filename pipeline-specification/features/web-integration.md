@@ -196,8 +196,8 @@ from anything else. Flow Elements then treat the scheme as not known, and don't
 fall back to `header.protocol`. (Our own choice, there is no RFC for this case)
 
 If the integration can't tell whether the scheme was replaced then it passes on
-the one it has. Sites like that, or on a server with no TLS information, have to
-set the [fixed
+the one it has. Sites with a proxy setting like that, or where the value is empty,
+have to set the [fixed
 scheme](../pipeline-elements/agent-signature-element.md#configuration-options)
 for signatures that cover the scheme.
 

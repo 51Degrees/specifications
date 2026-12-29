@@ -593,8 +593,9 @@ Things to check:
   `proxy-authorization`, and `referer` have the same rule after another prefix, such
   as `server.authorization`
 - check that a key the Cloud Request Engine never sends is not in its accepted
-  Evidence where the server lists it, and that two requests that differ only in such
-  a value share one cached result
+  Evidence where the server lists it, other than `humanconfidencepage`, and that two
+  requests that differ only in the value of such a key, `humanconfidencepage`
+  included, share one cached result
 - check that a request with a value that is accepted and not in the Evidence is
   processed whatever its `If-None-Match` header, and has no ETag
 

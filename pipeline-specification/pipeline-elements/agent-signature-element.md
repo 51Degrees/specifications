@@ -915,12 +915,12 @@ strict form, such as one writing a space after a parameter semicolon.
   match then it MUST be checked again with a `?` at the end of `@target-uri`,
   without a fetch. A match the second time is Unverified with reason
   `ComponentUnavailable`, because the Evidence doesn't say if the `?` was there.
-  No match is Invalid with reason `SignatureMismatch`.
+  No match is Invalid with reason `SignatureMismatch`. `@query` isn't affected by
+  this, as it is `?` either way.
 - If the first check doesn't match but the `?` would take the signature base
   past 64 KB, then there is no second check. The result is also Unverified with
   reason `ComponentUnavailable`. If the base is already past 64 KB without the
   `?` then it's `BaseTooLarge` before any check, like any other signature.
-- `@query` is `?` for both, so it is not affected.
 - See [web integration](../features/web-integration.md#populating-evidence) for
   the Evidence keys used here. The three `server.request-` ones above have the
   request line byte for byte. If the Evidence does not have all three
@@ -1339,7 +1339,8 @@ Notes for implementers:
 - An RSA key whose modulus is shorter than 2,048 bits or longer than 8,192 bits
   MUST count as a key the implementation cannot read.
 - A key the implementation cannot read MUST count as a signature that did not
-  check out (Invalid with reason `SignatureMismatch`).
+  check out (Invalid with reason `SignatureMismatch`, unless the rule for an empty
+  query applies).
 
 ### Statuses
 
