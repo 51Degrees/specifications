@@ -23,6 +23,20 @@ NOT accept any other `query.` key:
 - `query.fod-js-object-name`
 - `query.fod-js-enable-cookies`
 
+An implementation MAY also keep other `query.` Evidence in the Flow Data, so
+that a Flow Element can read a parameter without accepting it. This is only for
+a parameter that can't change the Flow Element's results. A Flow Element MUST
+still accept a kept parameter that can change its results, unless its own page
+says otherwise, as the
+[JSON Builder Element's page](json-builder.md#accepted-evidence) does for
+`query.sequence`.
+
+Keeping a key isn't the same as accepting it. Step 7 below, the cache keys, the
+ETag, the Vary header, and the rules for
+[passing Evidence on](../features/advertize-accepted-evidence.md#passing-evidence-on)
+MUST treat a kept key as any other `query.` key in the Flow Data that no Flow
+Element accepts.
+
 ## Start-up activity
 
 On start-up, initialize the normal data structures, such as
@@ -107,7 +121,7 @@ The parameters to the existing template are:
 | \_sequence             | Item 5 above                                                                                | The sequence is the number of calls made by the Session ID                                                                               |
 | \_supportsPromises     | False. Unless Device Detection is in the Pipeline and the ‘Promise’ Property returns ‘Full’ | If true, the script will use Promises                                                                                                    |
 | \_url                  | Item 6 above                                                                                | The callback url to use when javascript Properties are executed on the client-side.                                                      |
-| \_parameters           | Item 7 above                                                                                | The query parameters in Evidence that item 7 keeps, which can be relayed in callbacks to the Cloud service.                              |
+| \_parameters           | Item 7 above                                                                                | The query parameters in Evidence that item 7 passes on, which can be relayed in callbacks to the Cloud service.                          |
 | \_enableCookies        | Item 8 above                                                                                | If false, the script will automatically use session storage instead of writing any cookies prefixed with `51D_` after evaluating Properties.                             |
 | \_updateEnabled        | Will usually be true if \_url is set                                                        | If true, the JavaScript will include functionality to make callbacks to the server after evaluating JavaScript Properties.               |
 | \_hasDelayedProperties | True if the JSON contains the text `delayexecution`                                         | If true, the JavaScript will include functionality to support Properties where execution of the JavaScript will be delayed until needed. |
