@@ -22,6 +22,12 @@ accept no Evidence, so an Element that declares nothing accepts nothing and
 the Pipeline keeps no Evidence on its behalf. A default that accepts every key
 would make the Pipeline accept every key, whatever its other Elements read.
 
+A Flow Element can keep Evidence in the Flow Data without accepting it, where its
+own page says so. The
+[JavaScript Builder Element](../pipeline-elements/javascript-builder.md#accepted-evidence)
+can do this for `query.` keys, and then an Element that declares nothing can
+still read them, as long as they can't change its results.
+
 An Element MUST accept only the Evidence that can change its results, because
 the Pipeline's accepted Evidence decides the cache keys and the ETag. Exceptions
 are possible, but only for a key that the Element's own page names as one. It is
