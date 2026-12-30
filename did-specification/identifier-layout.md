@@ -446,6 +446,16 @@ they were created under.
 The remote server MUST NOT issue a marketing identifier whose Terms is
 zero, since a marketing identifier is always created under a document.
 
+A terms document is agreed between parties, and each party is named by a
+domain. 51Degrees is a party to the document that an identifier from its own
+remote server was created under, and its name there is `51degrees.com`,
+whichever host the server is reached at. So anyone who publishes or reads a
+list of the parties to that document uses `51degrees.com`, and
+`cloud.51degrees.com` has no entry of its own.
+
+The Creator domain in the Envelope is a separate field. It is not the name to
+look for in that list.
+
 ### Type
 
 | **Bits 6 to 7** | **Type**      | **Match Key**             | **Meaning**                                         |
