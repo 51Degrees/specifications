@@ -27,6 +27,7 @@ Defined element specifications include:
 - [Cloud Request Engine](pipeline-elements/cloud-request-engine.md)
 - [Cloud Aspect Engine](pipeline-elements/cloud-aspect-engine.md)
 - [Agent Signature Element](pipeline-elements/agent-signature-element.md)
+- [Agent card registries](pipeline-elements/agent-card-registries.md)
 - [Derived Property Element](pipeline-elements/derived-property-element.md)
 - [JSON Builder](pipeline-elements/json-builder.md)
 - [JavaScript Builder](pipeline-elements/javascript-builder.md)
@@ -34,6 +35,11 @@ Defined element specifications include:
 - [Set Headers Element](pipeline-elements/set-headers-element.md)
 - [Translation Engine](pipeline-elements/translation-engine.md)
 - [Usage Sharing Element](pipeline-elements/usage-sharing-element.md)
+
+## Human Confidence
+
+[Human Confidence](features/human-confidence.md) says what a consumer reads,
+how a language package redeems a sealed result, and what a 51Did carries.
 
 ## What is the Pipeline API?
 

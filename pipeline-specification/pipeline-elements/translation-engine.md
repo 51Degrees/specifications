@@ -9,7 +9,11 @@ The Translation Engine translates values from one source Flow Element using a tr
 
 ## Features
 
-- Allow one or more translation engines to be added to the same pipeline. e.g. In parallel, one Translation engine could sit after a device detection element and another could sit behind an ip intelligence element. 
+- Allow one or more translation engines to be added to the same pipeline. For
+  example, one Translation Engine could sit after a device detection element
+  and another after an IP Intelligence element. Two of them are never members
+  of the same parallel group, as
+  [Behavior of Multiple Engines](#behavior-of-multiple-engines) says.
 
 ## Components
 - `ITranslationEngine` | `TranslationEngine`: Provides the main logic, performing a translation based on the translation provided.
@@ -44,6 +48,11 @@ The Translation Engine translates values from one source Flow Element using a tr
 Sources should follow the naming convention `[x].[locale].yml` (`yml` or `yaml` are both acceptable)
 where `x` can be anything (e.g. `countries`)
 and `locale` is the language locale code (e.g. `en_GB`).
+
+A locale is written like `en_GB`, two lower-case letters for the language, an
+underscore, then two capitals for the country. `en-GB` is the same locale.
+Evidence and the fixed language can use either form in any letter case, but a
+source's name needs the underscore.
 
 Sources can be provided in two ways:
 
@@ -90,6 +99,19 @@ The evidence value itself can be provided in 3 ways:
 
 The support for the above formats are influenced by the `accept-language` [standard format](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Language) where the highest preference language in the highest preference evidence key is used.
 
+## Fixed language
+
+Set this when every request should get the same language. It takes a locale
+(`fr_FR`, `fr-FR`) or a bare language, `fr`. For a bare language the Engine uses
+the first locale, alphabetically, that has a source, so with only
+`countries.fr_FR.yml` loaded `fr` ends up as `fr_FR`. A locale without a source of
+its own is treated as its language, so `fr_CA` ends up as `fr_FR` as well.
+
+Once a language is fixed the Engine MUST NOT look at Evidence to pick one. That
+holds even when there's no source for the fixed language, where
+`MissingTranslationBehavior` applies as usual. A blank value is the same as not
+setting it.
+
 ## Element Data
 
 Translated values are stored in the `TranslationData`.
@@ -127,8 +149,9 @@ If translation is not available for the word or language, the configured `Missin
 ## Behavior of Multiple Engines
 
 Pipelines can support multiple simultaneous translation contexts by using
-multiple Translation Engine instances. Both write to the same Element Data, meaning it
-must be thread safe.
+multiple Translation Engine instances. Both write to the same Element Data, so
+two of them MUST NOT be members of the same
+[parallel group](../advanced-features/parallel-processing.md#how-a-group-uses-the-flow-data).
 
 ## Configuration
 A configuration file can set the options that take a single value:
@@ -165,7 +188,7 @@ The Translation Engine is configurable using the builder:
 - `SetSourceElementDataKey(string)`: Source element data key e.g `ip`
 - `AddSource(string)`: Add a translation source file (supports wildcards)
 - `AddTranslation(string source, string destination)`: Map source property to destination property
-- `SetFixedLanguage(string)`: Optional fixed language (e.g. "en_GB"). If not set, language is determined from evidence
+- `SetFixedLanguage(string)`: Optional [fixed language](#fixed-language) (e.g. "en_GB"). Without one, the language comes from Evidence
 - `SetMissingTranslationBehavior(MissingTranslationBehavior)`: Behavior when translation is missing (Original, EmptyString, FlowError)
 
 ## Example (dotnet code)

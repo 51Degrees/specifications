@@ -61,6 +61,15 @@ Evidence keys that they make use of.
 You will need to use this to build a list of the relevant Evidence keys
 and values that are present in the Flow Data.
 
+The cache key MUST include the Evidence keys of all the Flow Elements whose output
+is in the cache.
+
+Engines that send Evidence to a remote server MUST build the key from the
+accepted Evidence that they send. What the [Cloud Request
+Engine](../pipeline-elements/cloud-request-engine.md#processing) leaves out of
+its request is not relevant Evidence. If only part of a value is sent, e.g. for a
+`referer`, then only that part is in the key.
+
 Other considerations when creating keys:
 
 - Cache keys MUST always be generated deterministically. This means
@@ -106,6 +115,8 @@ describes the internals of such a cache. You can also review the
 and [C](https://github.com/51Degrees/51degrees-cxx/blob/main/src/common/cache.c)
 reference implementations.
 
+A cache MAY also keep its entries on disk, as [disk cache](disk-cache.md) says.
+
 ## Data lifetime and concurrency issues
 
 The cache stores the instance of Aspect Data that was generated based
@@ -127,11 +138,23 @@ If access to the properties of an Aspect Data implementation cannot be
 guaranteed to be thread-safe, then the corresponding Engine MUST NOT
 allow a cache to be added.
 
+Other requests may be reading a cached result, so it MUST NOT be written to, except
+by a script as below. See
+[thread safety](thread-safety.md#aspect-data).
+
+A script can replace a Property that belongs to another Flow Element (see [Derived
+Property Elements](../pipeline-elements/derived-property-element.md)). If the
+Pipeline has one of those, the Engine's cache key MUST also include the Evidence
+keys of every Flow Element that the script reads, and of the ones those read in turn.
+If one of them accepts no Evidence itself, such as a Cloud Aspect Engine, use the
+keys of all the Flow Elements in the Pipeline. Requests with the same key normally
+get the same value from the script, so the script is allowed to write it to a cached
+result.
+
 Design note - There are various routes that could potentially be explored
 to allow caches to still work in the scenarios described above. (Creating
 a duplicate of the instance, reference counting to ensure cleanup happens,
-etc.) 51Degrees has decided not to pursue these at present, so the current
-implementations simply do not support adding a cache in these cases.
+etc.) 51Degrees has decided not to pursue these at present.
 
 ## Values created for one request
 
@@ -147,4 +170,31 @@ one that it finds. For the
 response whose JSON has a top-level member named `fodid`, in any case, is
 neither stored in nor served from the cache, and the request goes to the
 cloud service instead.
+
+A redeemed [Human Confidence](human-confidence.md) Value is another such
+value, because a sealed result redeems once. For the Cloud Request Engine, a
+request whose Evidence holds `query.humanconfidence` with a value that is not
+empty or only white space is neither stored in nor served from the cache, and
+the request goes to the cloud service instead. A response that holds, in any
+element, a `humanconfidence` other than `High`, `Medium`, or `Low`, or a
+[JavaScript Property](properties.md#the-javascript-type) of the
+`browserderived` Element that is not empty, carries a sealed result, and is
+neither stored in nor served from the cache. A Property of `browserderived`
+is a JavaScript Property where the response lists it in
+`javascriptProperties`, as `browserderived.` followed by its name, the
+whole entry matched in any letter case, or where the Cloud Request
+Engine's accessible Properties give it the javascript type, its name again
+matched in any letter case. Where the
+accessible Properties list no type for it and the response has no
+`javascriptProperties`, any Property of `browserderived` that is not empty
+counts as one.
+A sealed result is time-limited and redeems once, so a cached copy would
+serve a sealed result that has expired or been redeemed.
+
+A request also carries values made for the one request in its Evidence. For
+the Cloud Request Engine, a request whose Evidence holds `session-id`,
+`sequence`, `ja4`, or `h2`, under any prefix and in any case, is neither
+stored in nor served from the cache, because the result it asks for is made
+for that one request.
+
 Every other response is cached as before.

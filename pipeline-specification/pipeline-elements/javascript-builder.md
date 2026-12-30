@@ -15,10 +15,27 @@ following features:
 
 ## Accepted Evidence
 
+The JavaScript Builder Element MUST accept these four Evidence keys, and MUST
+NOT accept any other `query.` key:
+
 - `header.host`
 - `header.protocol`
 - `query.fod-js-object-name`
 - `query.fod-js-enable-cookies`
+
+An implementation MAY also keep other `query.` Evidence in the Flow Data, so
+that a Flow Element can read a parameter without accepting it. This is only for
+a parameter that can't change the Flow Element's results. A Flow Element MUST
+still accept a kept parameter that can change its results, unless its own page
+says otherwise, as the
+[JSON Builder Element's page](json-builder.md#accepted-evidence) does for
+`query.sequence`.
+
+Keeping a key isn't the same as accepting it. Step 7 below, the cache keys, the
+ETag, the Vary header, and the rules for
+[passing Evidence on](../features/advertize-accepted-evidence.md#passing-evidence-on)
+MUST treat a kept key as any other `query.` key in the Flow Data that no Flow
+Element accepts.
 
 ## Start-up activity
 
@@ -77,10 +94,17 @@ first be determined:
 7. The JavaScript might need to make call backs to the server. A list of any
    query parameters that will be included in those calls needs to be created.
    This can be done by looking at the query entries in the existing Evidence:
-   - Get all Evidence values starting with `query.`
+   - Get the Evidence values starting with `query.` whose keys the Pipeline
+     accepts, meaning a Flow Element in the Pipeline accepts the key, as
+     [Advertise accepted Evidence](../features/advertize-accepted-evidence.md#flow-elements)
+     describes. A `query.` value that no Flow Element accepts MUST NOT be
+     passed.
    - Leave out `query.session-id` and `query.sequence`. The template adds the
      session id and the sequence to each callback itself, from `_sessionId`
      and `_sequence`, so passing them here as well would send each twice.
+   - Leave out the eight keys in
+     [Passing Evidence on](../features/advertize-accepted-evidence.md#passing-evidence-on),
+     whichever Flow Element accepts them.
    - Use the text after `query.` as the key.
    - Pass keys and values in the form needed by the template (don't forget
      URL encoding, etc. if needed).
@@ -97,7 +121,7 @@ The parameters to the existing template are:
 | \_sequence             | Item 5 above                                                                                | The sequence is the number of calls made by the Session ID                                                                               |
 | \_supportsPromises     | False. Unless Device Detection is in the Pipeline and the ‘Promise’ Property returns ‘Full’ | If true, the script will use Promises                                                                                                    |
 | \_url                  | Item 6 above                                                                                | The callback url to use when javascript Properties are executed on the client-side.                                                      |
-| \_parameters           | Item 7 above                                                                                | Any query parameters in Evidence, these can be relayed in callbacks to the cloud service.                                                |
+| \_parameters           | Item 7 above                                                                                | The query parameters in Evidence that item 7 passes on, which can be relayed in callbacks to the Cloud service.                          |
 | \_enableCookies        | Item 8 above                                                                                | If false, the script will automatically use session storage instead of writing any cookies prefixed with `51D_` after evaluating Properties.                             |
 | \_updateEnabled        | Will usually be true if \_url is set                                                        | If true, the JavaScript will include functionality to make callbacks to the server after evaluating JavaScript Properties.               |
 | \_hasDelayedProperties | True if the JSON contains the text `delayexecution`                                         | If true, the JavaScript will include functionality to support Properties where execution of the JavaScript will be delayed until needed. |
